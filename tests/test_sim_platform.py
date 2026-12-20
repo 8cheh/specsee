@@ -2,8 +2,13 @@ import unittest
 
 import numpy as np
 
-from sim_platform.materials import aluminum_r, pmma_n
-from sim_platform.tracer import Scene, aim_film, default_scene, render
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from specsee.materials import aluminum_r, pmma_n
+from specsee.tracer import Scene, aim_film, default_scene, render
 
 
 class TiltedFilmPlatformTest(unittest.TestCase):

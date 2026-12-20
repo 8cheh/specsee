@@ -1,4 +1,4 @@
-from sim_platform.server import main
+from specsee.server import main
 
 if __name__ == "__main__":
     main()

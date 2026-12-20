@@ -9,7 +9,7 @@ and transmission into the film followed by reflection from the mirror backing.
 An uncoated hit is a single mirror-surface reflection. The camera records
 wavelength-resolved intensity for these three returns.
 
-Run: python optical_model.py [optional-config.json]
+Run: python legacy/optical_model.py [optional-config.json]
 """
 from __future__ import annotations
 
@@ -697,7 +697,7 @@ def tmm_spectrum(
         from tmm import absorp_in_each_layer, coh_tmm
     except ImportError as exc:
         raise RuntimeError(
-            "Missing dependency 'tmm'. Install with: python -m pip install -r requirements-optics.txt"
+            "Missing dependency 'tmm'. Install with: python -m pip install -r requirements.txt"
         ) from exc
 
     n0 = complex(setup.ambient_n)

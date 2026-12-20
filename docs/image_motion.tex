@@ -1,0 +1,377 @@
+\documentclass[UTF8,a4paper,11pt,fontset=windows]{ctexart}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{geometry,booktabs,enumitem}
+\geometry{margin=25mm}
+\setlist{itemsep=0.35em,topsep=0.4em}
+\newtheorem{theorem}{定理}
+\newtheorem{lemma}{引理}
+\newtheorem{proposition}{命题}
+\theoremstyle{definition}
+\newtheorem{definition}{定义}
+\newtheorem{assumption}{约定}
+
+\title{物体平移时像的变化及其反演}
+\author{SpecSee}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+本文给出桌面镜面系统中，物体中心从平面坐标 \((a,b)\) 移到 \((c,d)\) 时，直视像、裸镜虚像和薄膜正面虚像的位置变化，并给出由合法的像位置反推物体位置与位移的公式。推导在针孔相机和理想平面反射的范围内是封闭的。有厚度的平行平板会使透射再反射这一路不再对应唯一虚像，因此反演只使用前三类像。
+\end{abstract}
+
+\section{坐标、物体与相机}
+
+\begin{assumption}[坐标系]
+长度单位为毫米。桌面为 \(z=0\)，竖直镜面为 \(y=0\)，镜宽沿 \(x\)，镜高沿 \(z\)。相机与物体都在半空间 \(y>0\)。物体中心的高度 \(z=z_0\) 在一次运动中保持不变。物体的平面位置记为
+\[
+(x,y),\qquad y>0.
+\]
+运动起点为 \((a,b)\)，终点为 \((c,d)\)。对应的空间点为
+\[
+\mathbf{P}_1=(a,b,z_0)^\top,\qquad
+\mathbf{P}_2=(c,d,z_0)^\top.
+\]
+位移为
+\[
+\Delta\mathbf{P}=\mathbf{P}_2-\mathbf{P}_1=(c-a,\,d-b,\,0)^\top.
+\]
+\end{assumption}
+
+\begin{assumption}[相机在运动中固定]
+相机光心为 \(\mathbf{C}\)。相机的前向、右向和上向单位向量 \(\mathbf{f},\mathbf{r},\mathbf{u}\) 在物体移动时保持不变。若相机始终重新瞄准当前物体的镜面虚像，镜面像会被拖回画面中心，物体位移就不再单独表现为镜面像的位移。下文的正向计算和反演都在固定相机下进行。
+\end{assumption}
+
+竖直视场角为 \(\alpha\)，画面宽 \(W\)、高 \(H\)。记
+\[
+t_h=\tan(\alpha/2),\qquad t_w=t_h\,W/H.
+\]
+
+\section{平面反射}
+
+\begin{definition}[平面反射]
+设平面 \(\Pi\) 过点 \(\mathbf{Q}\)，单位法向为 \(\mathbf{n}\)。点 \(\mathbf{P}\) 关于 \(\Pi\) 的反射点为
+\begin{equation}
+\label{eq:reflect}
+\mathcal{R}_{\mathbf{Q},\mathbf{n}}(\mathbf{P})
+=\mathbf{P}-2\bigl((\mathbf{P}-\mathbf{Q})\cdot\mathbf{n}\bigr)\mathbf{n}.
+\end{equation}
+\end{definition}
+
+\begin{lemma}[反射的基本性质]
+\label{lem:reflect}
+式 \eqref{eq:reflect} 满足：
+\begin{enumerate}
+\item \(\mathcal{R}_{\mathbf{Q},\mathbf{n}}\circ\mathcal{R}_{\mathbf{Q},\mathbf{n}}\) 是恒等映射。
+\item \(\mathbf{P}\) 与 \(\mathcal{R}(\mathbf{P})\) 的连线垂直于 \(\Pi\)，中点落在 \(\Pi\) 上。
+\item 两点到 \(\Pi\) 的距离相等，且位于平面两侧。
+\item 对平面上任意点 \(\mathbf{H}\)，
+\[
+\|\mathbf{P}-\mathbf{H}\|=\|\mathcal{R}(\mathbf{P})-\mathbf{H}\|.
+\]
+因而从相机一侧的点 \(\mathbf{S}\) 经平面上一点到 \(\mathbf{P}\) 的折线，其长度等于从 \(\mathbf{S}\) 到虚像 \(\mathcal{R}(\mathbf{P})\) 的直线长度。最短折线对应的反射点，就是线段 \(\mathbf{S}\,\mathcal{R}(\mathbf{P})\) 与平面的交点。这就是镜面反射定律的几何形式。
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+记 \(\delta=(\mathbf{P}-\mathbf{Q})\cdot\mathbf{n}\)，则 \(\mathcal{R}(\mathbf{P})=\mathbf{P}-2\delta\mathbf{n}\)。再反射一次，
+\[
+\bigl(\mathcal{R}(\mathbf{P})-\mathbf{Q}\bigr)\cdot\mathbf{n}=-\delta,
+\]
+故第二次反射回到 \(\mathbf{P}\)。连线 \(\mathbf{P}-\mathcal{R}(\mathbf{P})=2\delta\mathbf{n}\) 平行于法向。中点为 \(\mathbf{P}-\delta\mathbf{n}\)，它与 \(\mathbf{Q}\) 的差垂直于 \(\mathbf{n}\)，故中点在平面上。到平面的有符号距离分别为 \(\delta\) 与 \(-\delta\)。
+
+若 \(\mathbf{H}\) 在平面上，则 \((\mathbf{H}-\mathbf{Q})\cdot\mathbf{n}=0\)，于是
+\[
+\mathbf{P}-\mathbf{H}=(\mathbf{P}-\mathbf{Q})-(\mathbf{H}-\mathbf{Q}),
+\]
+\[
+\mathcal{R}(\mathbf{P})-\mathbf{H}=(\mathbf{P}-\mathbf{Q})-2\delta\mathbf{n}-(\mathbf{H}-\mathbf{Q}).
+\]
+两向量的平行于平面的分量相同，法向分量只差一个符号，长度相等。折线长与到虚像的直线长因此相等。直线与平面的交点使光程最短，反射角等于入射角。
+\end{proof}
+
+反射也可以写成仿射形式。令 Householder 矩阵
+\[
+H(\mathbf{n})=I-2\mathbf{n}\mathbf{n}^\top,
+\]
+则
+\begin{equation}
+\label{eq:affine}
+\mathcal{R}_{\mathbf{Q},\mathbf{n}}(\mathbf{P})
+=H(\mathbf{n})\,\mathbf{P}+\bigl(I-H(\mathbf{n})\bigr)\mathbf{Q}.
+\end{equation}
+因此反射对点是仿射的，对位移是线性的：
+\begin{equation}
+\label{eq:delta}
+\mathcal{R}(\mathbf{P}+\Delta\mathbf{P})-\mathcal{R}(\mathbf{P})
+=H(\mathbf{n})\,\Delta\mathbf{P}.
+\end{equation}
+\(H(\mathbf{n})\) 保持平行于平面的分量，并把法向分量反号。
+
+\section{三类虚像}
+
+\subsection{直视}
+
+直视没有反射。物体点 \(\mathbf{P}\) 本身就是相机所看到的点。
+
+\subsection{裸镜}
+
+镜面为 \(y=0\)，法向 \(\mathbf{n}_m=(0,1,0)^\top\)。由式 \eqref{eq:reflect}，
+\begin{equation}
+\label{eq:mirror}
+\mathbf{P}_m=\mathcal{R}(\mathbf{P})=(x,-y,z_0)^\top.
+\end{equation}
+物体从 \((a,b)\) 移到 \((c,d)\) 时，
+\begin{equation}
+\label{eq:mirror-delta}
+\Delta\mathbf{P}_m=(c-a,\,-(d-b),\,0)^\top.
+\end{equation}
+横向位移原样传到虚像；物体靠近镜面时，虚像在镜后以同样的距离靠近镜面，虚像的 \(y\) 坐标向正方向移动。
+
+\subsection{薄膜正面}
+
+薄膜有厚度。正面反射是一次平面反射，形成主虚像。背面反射形成较弱的第二个虚像，公式相同，只是平面换成背面。下面以正面为准。设正面过点 \(\mathbf{F}\)，单位法向为 \(\mathbf{n}_f\)，法向指向物体与相机所在的一侧。薄膜虚像为
+\begin{equation}
+\label{eq:film}
+\mathbf{P}_f=\mathbf{P}-2\bigl((\mathbf{P}-\mathbf{F})\cdot\mathbf{n}_f\bigr)\mathbf{n}_f.
+\end{equation}
+物体位移引起的虚像位移为
+\begin{equation}
+\label{eq:film-delta}
+\Delta\mathbf{P}_f=H(\mathbf{n}_f)\,\Delta\mathbf{P}.
+\end{equation}
+因为 \(\mathbf{n}_f\) 一般既不平行于坐标轴，也不垂直于桌面，\(\Delta\mathbf{P}_f\) 通常三个分量都不为零。薄膜虚像的高度因此会随物体的平面运动而改变。这也是反演薄膜像时不能把虚像直接放到 \(z=z_0\) 上的原因。
+
+\section{针孔投影}
+
+\begin{definition}[投影]
+设点 \(\mathbf{X}\) 在相机前方。令 \(\mathbf{d}=\mathbf{X}-\mathbf{C}\)，并要求 \(\mathbf{d}\cdot\mathbf{f}>0\)。归一化像平面坐标为
+\begin{equation}
+\label{eq:norm}
+\xi=\frac{\mathbf{d}\cdot\mathbf{r}}{\mathbf{d}\cdot\mathbf{f}},\qquad
+\eta=\frac{\mathbf{d}\cdot\mathbf{u}}{\mathbf{d}\cdot\mathbf{f}}.
+\end{equation}
+像素坐标为
+\begin{equation}
+\label{eq:pixel}
+u=W\left(\frac{\xi}{2t_w}+\frac12\right),\qquad
+v=H\left(\frac12-\frac{\eta}{2t_h}\right).
+\end{equation}
+列坐标 \(u\) 向右增大，行坐标 \(v\) 向下增大。
+\end{definition}
+
+直视像、裸镜像和薄膜像分别取 \(\mathbf{X}=\mathbf{P}\)、\(\mathbf{X}=\mathbf{P}_m\) 和 \(\mathbf{X}=\mathbf{P}_f\)。投影是从三维点到像素的非线性映射，所以像素位移不是物体位移的线性函数。虚像本身的位移由式 \eqref{eq:mirror-delta} 和式 \eqref{eq:film-delta} 完全确定；像素位移是把起点虚像和终点虚像分别代入式 \eqref{eq:pixel} 后再相减。
+
+\begin{proposition}[正向像移]
+\label{prop:forward}
+在相机固定、物体高度固定、反射面固定的条件下，物体从 \((a,b)\) 移到 \((c,d)\) 时：
+\begin{enumerate}
+\item 直视点从 \((a,b,z_0)\) 移到 \((c,d,z_0)\)。
+\item 裸镜虚像从 \((a,-b,z_0)\) 移到 \((c,-d,z_0)\)。
+\item 薄膜虚像按式 \eqref{eq:film-delta} 移动。
+\item 三个像素位置分别由式 \eqref{eq:pixel} 给出。任一虚像若落在相机后方，或相机到虚像的直线与对应反射面的交点落在有限孔径之外，该像在这一位置不可见。
+\end{enumerate}
+\end{proposition}
+
+\section{有限孔径}
+
+平面反射给出的虚像位置与孔径无关。像能否被看见，还要检查交点是否落在镜子或薄膜的矩形内。
+
+对裸镜像，相机光线指向 \(\mathbf{P}_m\)。该光线与 \(y=0\) 的交点 \(\mathbf{M}\) 必须满足
+\[
+|M_x|\le W_m/2,\qquad 0\le M_z\le H_m.
+\]
+对薄膜像，相机光线与正面 \(\Pi_f\) 的交点必须落在薄膜矩形内。物体还必须与相机位于薄膜同侧，即
+\[
+\bigl((\mathbf{P}-\mathbf{F})\cdot\mathbf{n}_f\bigr)
+\bigl((\mathbf{C}-\mathbf{F})\cdot\mathbf{n}_f\bigr)>0.
+\]
+这些条件只决定像是否出现，不改变已经出现的像的几何位置。
+
+\section{透射再反射}
+
+薄膜挡住镜面光路时，相机光线先进入平板，再被镜子反射，再穿出平板。厚度为 \(t\)、折射率为 \(n\) 的平行平板不会把入射光线折成新的方向，但会使出射光线相对入射光线平移。入射角为 \(\theta_i\)、折射角为 \(\theta_t\) 时，平移量为
+\begin{equation}
+\label{eq:plate}
+\Delta_{\parallel}
+=t\sin\theta_i\left(1-\frac{\cos\theta_i}{n\cos\theta_t}\right),
+\qquad
+n\sin\theta_t=\sin\theta_i.
+\end{equation}
+同一物点发出、以不同角度到达相机的光线，平移量不同。因此这一路一般不能用一个与相机无关的虚像点来描述。近轴时 \(\Delta_{\parallel}\approx t\theta_i(1-1/n)\)，像的位置接近裸镜虚像，但仍随光线方向改变。反演不使用这一路。
+
+\section{由像反推物体}
+
+一个像素只决定一条从相机出发的光线，不能单独决定三维点。反演需要额外约束：或者已知高度 \(z=z_0\)，或者同一时刻至少有两类像。
+
+\subsection{像素光线}
+
+给定像素 \((u,v)\)，由式 \eqref{eq:pixel} 反解
+\begin{equation}
+\label{eq:unproject}
+\xi=\left(\frac{u}{W}-\frac12\right)2t_w,\qquad
+\eta=\left(\frac12-\frac{v}{H}\right)2t_h.
+\end{equation}
+相机光线方向为
+\begin{equation}
+\label{eq:ray}
+\mathbf{d}=\frac{\mathbf{f}+\xi\mathbf{r}+\eta\mathbf{u}}{\|\mathbf{f}+\xi\mathbf{r}+\eta\mathbf{u}\|}.
+\end{equation}
+光线上的点为 \(\mathbf{C}+s\mathbf{d}\)，\(s>0\)。
+
+\subsection{已知高度时的单像反演}
+
+\begin{theorem}[直视反演]
+\label{thm:direct}
+若直视像素对应的光线满足 \(d_z\neq 0\)，则与平面 \(z=z_0\) 有唯一交点
+\[
+s=\frac{z_0-C_z}{d_z},\qquad
+\mathbf{P}=\mathbf{C}+s\mathbf{d}.
+\]
+该交点是产生这一直视像的物体点，当且仅当 \(s>0\) 且 \(P_y>0\)。
+\end{theorem}
+
+\begin{proof}
+直线 \(\mathbf{C}+s\mathbf{d}\) 与平面 \(z=z_0\) 的交点由第三个坐标唯一确定。直视像就是物体本身，故交点即物体点。
+\end{proof}
+
+\begin{theorem}[裸镜反演]
+\label{thm:bare}
+设裸镜像的相机光线先与镜面交于孔径内的点 \(\mathbf{M}\)。若该光线与 \(z=z_0\) 交于 \(\mathbf{P}_m\)，且交点参数大于 \(\mathbf{M}\) 的参数，\(P_{m,y}<0\)，则
+\[
+\mathbf{P}=(P_{m,x},\,-P_{m,y},\,z_0)^\top
+\]
+是唯一的物体点。
+\end{theorem}
+
+\begin{proof}
+平面镜的虚像与物体关于 \(y=0\) 对称，且二者高度相同。相机看到的是虚像，故虚像落在相机光线上。高度约束把虚像固定在这条光线与 \(z=z_0\) 的交点。镜面位于相机与虚像之间，所以交点参数必须大于镜面交点参数。再按式 \eqref{eq:mirror} 反射回去，得到物体。反射是对合，故物体点唯一。
+\end{proof}
+
+\begin{theorem}[薄膜反演]
+\label{thm:film}
+设薄膜像的相机光线与正面交于孔径内。虚像为 \(\mathbf{P}_f(s)=\mathbf{C}+s\mathbf{d}\)。物体 \(\mathbf{P}(s)=\mathcal{R}(\mathbf{P}_f(s))\) 的高度是 \(s\) 的一次函数
+\begin{equation}
+\label{eq:film-z}
+P_z(s)
+=C_z+s d_z
+-2\bigl((\mathbf{C}-\mathbf{F})\cdot\mathbf{n}_f+s\,\mathbf{d}\cdot\mathbf{n}_f\bigr)n_{f,z}.
+\end{equation}
+若
+\[
+d_z-2(\mathbf{d}\cdot\mathbf{n}_f)n_{f,z}\neq 0,
+\]
+则 \(P_z(s)=z_0\) 有唯一解。所得 \(\mathbf{P}\) 是物体点，当且仅当虚像位于薄膜之后、物体在镜前，并且物体与相机在薄膜同侧。
+\end{theorem}
+
+\begin{proof}
+把 \(\mathbf{P}_f(s)=\mathbf{C}+s\mathbf{d}\) 代入式 \eqref{eq:film} 并取第三分量，即得式 \eqref{eq:film-z}。一次函数在斜率不为零时至多一个零点。反射是对合，虚像一旦确定，物体点随之唯一确定。孔径条件和同侧条件排除那些虽然代数上可解、但反射点不在有限薄膜上的光线。
+\end{proof}
+
+斜率在 \(n_{f,z}=0\) 时退化为 \(d_z\)。薄膜有俯仰时，斜率还包含法向分量，必须单独检查。
+
+\subsection{两类像的交会}
+
+已知高度时，单像反演已经唯一。若高度未知，使用两类像。
+
+对直视像素，物体所在的光线就是相机光线。对裸镜像或薄膜像，先求相机光线与反射面的交点 \(\mathbf{H}\)，再把方向按反射定律折转：
+\[
+\mathbf{d}'=\mathbf{d}-2(\mathbf{d}\cdot\mathbf{n})\mathbf{n}.
+\]
+物体位于从 \(\mathbf{H}\) 出发、方向为 \(\mathbf{d}'\) 的光线上。
+
+\begin{theorem}[双像反演]
+\label{thm:pair}
+设两类像各自给出一条物体光线 \(\mathbf{H}_i+t_i\mathbf{d}_i\)，\(t_i>0\)。若两直线不平行，记公垂线两端为 \(\mathbf{A}\) 与 \(\mathbf{B}\)。当 \(\|\mathbf{A}-\mathbf{B}\|\) 不超过测量容差，且中点 \(\mathbf{P}=(\mathbf{A}+\mathbf{B})/2\) 满足 \(P_y>0\) 时，\(\mathbf{P}\) 是与这两类像一致的物体点。若两直线平行，或者公垂线落在反射点后方，则这组像不合法。
+\end{theorem}
+
+\begin{proof}
+理想针孔和理想平面反射下，同一物点产生的两类像所对应的物体光线交于该物点，间隙为零。反过来，若两条已经按反射定律折转的光线交于镜前一点，则该点同时满足两类成像几何，因而是与观测一致的物体位置。像素噪声使两直线异面，故用公垂线中点，并以间隙作为合法性判据。
+\end{proof}
+
+两直线的参数由法方程
+\[
+\begin{aligned}
+(\mathbf{d}_1\cdot\mathbf{d}_1)\,t_1-(\mathbf{d}_1\cdot\mathbf{d}_2)\,t_2
+&=-\mathbf{d}_1\cdot(\mathbf{H}_1-\mathbf{H}_2),\\
+(\mathbf{d}_1\cdot\mathbf{d}_2)\,t_1-(\mathbf{d}_2\cdot\mathbf{d}_2)\,t_2
+&=-\mathbf{d}_2\cdot(\mathbf{H}_1-\mathbf{H}_2)
+\end{aligned}
+\]
+确定。方向取单位向量后，这组方程与代码中的实现一致。
+
+\section{合法的像变与运动反演}
+
+\begin{definition}[合法像]
+一帧中的若干像素构成合法像，当且仅当：
+\begin{enumerate}
+\item 每个被采用的像素都能按定理 \ref{thm:direct}--\ref{thm:film}，或按定理 \ref{thm:pair}，反演出镜前的物体点；
+\item 若同时使用多类像，各反演结果在容差内重合；
+\item 反射交点落在对应的有限孔径内。
+\end{enumerate}
+\end{definition}
+
+\begin{definition}[合法像变]
+起点像与终点像都合法，则这一对像构成合法像变。
+\end{definition}
+
+\begin{theorem}[运动反演]
+\label{thm:motion}
+设起点像与终点像构成合法像变，反演得到 \(\mathbf{P}_1\) 与 \(\mathbf{P}_2\)。则物体的平面运动为
+\[
+(a,b)=(P_{1,x},P_{1,y}),\qquad
+(c,d)=(P_{2,x},P_{2,y}),
+\]
+位移为 \(\mathbf{P}_2-\mathbf{P}_1\)。在理想模型和无噪声时，这一反演是正向成像的逆：先由 \((a,b)\)、\((c,d)\) 算出像，再反演，回到同一组平面坐标。
+\end{theorem}
+
+\begin{proof}
+合法性保证每一帧的物体点唯一。平面运动只读取该点的 \(x\) 与 \(y\)。正向映射把物体点送到虚像再送到像素；定理 \ref{thm:direct}--\ref{thm:pair} 逐步恢复虚像或交会点，再恢复物体点。各步在所述条件下可逆，故复合映射可逆。
+\end{proof}
+
+只给出像素位移、不给出起点像素时，反演一般不唯一。投影式 \eqref{eq:pixel} 是非线性的，同样的像素位移可以来自不同起点上的不同物体位移。合法反演需要两帧的绝对像素，或者一帧绝对像素加上已知的起点物体位置。
+
+\section{数值例子}
+
+取与仿真平台相同的默认几何。相机位于 \(\mathbf{C}=(0,600,450)^\top\)，物体高度 \(z_0=125\)。薄膜中心约为 \((-55,45,210)\)，正面法向
+\[
+\mathbf{n}_f\approx(0.2357,\,0.9699,\,-0.0614)^\top,
+\]
+正面上一点
+\[
+\mathbf{F}\approx(-54.882,\,45.485,\,209.969)^\top.
+\]
+画面为 \(560\times 392\)，竖直视场 \(40^\circ\)。相机固定瞄准起点的裸镜虚像 \((0,-180,125)^\top\)。
+
+物体从 \((a,b)=(0,180)\) 移到 \((c,d)=(30,150)\)。虚像位移为
+\begin{align*}
+\Delta\mathbf{P}&=(30,-30,0)^\top,\\
+\Delta\mathbf{P}_m&=(30,30,0)^\top,\\
+\Delta\mathbf{P}_f&\approx(40.382,\,12.726,\,-2.703)^\top.
+\end{align*}
+对应的像素从
+\begin{center}
+\begin{tabular}{lcc}
+\toprule
+像 & 起点 \((u,v)\) & 终点 \((u,v)\) \\
+\midrule
+直视 & \((280.00,\,341.43)\) & \((250.10,\,322.48)\) \\
+裸镜 & \((280.00,\,196.00)\) & \((260.23,\,203.60)\) \\
+薄膜 & \((328.88,\,203.50)\) & \((300.99,\,208.84)\) \\
+\bottomrule
+\end{tabular}
+\end{center}
+移到终点。像素位移分别约为 \((-29.90,-18.95)\)、\((-19.77,7.60)\) 和 \((-27.89,5.33)\)。
+
+把这两组像素交回反演程序，双像交会恢复出
+\[
+(a,b)=(0,180),\qquad (c,d)=(30,150),
+\]
+误差小于 \(10^{-6}\,\mathrm{mm}\)。若把一帧的直视像素与另一位置的裸镜像素配成一对，两条物体光线的间隙超过容差，程序判定该像不合法，不给出物体位移。
+
+\section{结论}
+
+物体在固定高度上从 \((a,b)\) 移到 \((c,d)\) 时，直视点作同样的平移，裸镜虚像的横向位移相同、法向位移反号，薄膜虚像的位移是该平移经薄膜法向的 Householder 反射。像素变化再经过固定相机的针孔投影。反过来，合法的像位置可以唯一恢复物体位置：已知高度时一类像足够，高度未知时需要两类像交会。两帧合法像给出物体从 \((a,b)\) 到 \((c,d)\) 的运动。透射再反射因平板平移而不对应单一虚像，只作为正向现象保留，不进入反演。
+
+\end{document}

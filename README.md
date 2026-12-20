@@ -4,14 +4,33 @@
 
 坐标单位是毫米。桌面 `z = 0`，镜面 `y = 0`，宽度沿 `x`，高度沿 `z`。相机和方块都在 `y > 0`。默认相机在 `(0, 600, 450)`，方块约 `20 × 20 × 20`。
 
+## 仓库结构
+
+```
+src/specsee/     交互仿真、光谱追踪、像移正演与反演
+docs/            物体平移与像变的推导
+data/            薄膜实测光谱
+tests/           回归检查
+legacy/          早期覆膜薄层模型和 Optiland 场景
+```
+
 ## 运行
 
 ```powershell
-python -m pip install -r requirements-optics.txt
-python sim_platform/server.py
+python -m pip install -r requirements.txt
+python src/specsee/server.py
 ```
 
 浏览器打开 http://127.0.0.1:8891 。拖动滑条先出预览，松开后按完整光谱重算。点相机画面可以看该像素的分路光谱。
+
+物体从 `(a, b)` 移到 `(c, d)` 时，像怎么变、以及怎样由合法的像反推物体运动，见 `docs/image_motion.pdf`。计算入口：
+
+```powershell
+$env:PYTHONPATH = "src"
+python -m specsee.kinematics --from 0 180 --to 30 150 --invert
+```
+
+这里 `(a, b)` 是物体中心的 `(x, y)`，高度保持默认值。相机在这次计算中固定。
 
 ## 物理内核
 
@@ -22,7 +41,7 @@ python sim_platform/server.py
 - 颜色由 CIE 1931 2° 配色函数积分到 XYZ，再转到线性 sRGB 并做 sRGB 编码。
 - 高分子板可选弱吸收 PMMA、实测样品 B3，或无吸收透明板。B3 光谱来自 [Specdata_bache](https://github.com/8cheh/Specdata_bache)。
 
-实时画面用确定性分光，不用蒙特卡洛。薄膜单面反射大约 4%，随机采样在这个亮度上噪声太大。
+实时画面用确定性分光。薄膜单面反射大约 4%，随机采样在这个亮度上噪声太大。
 
 ## 检查
 
@@ -30,4 +49,8 @@ python sim_platform/server.py
 python -m unittest discover -s tests -v
 ```
 
-较早的覆膜薄层模型和 Optiland 场景还留在仓库里，交互平台以 `sim_platform` 为准。
+编译推导：
+
+```powershell
+xelatex -output-directory=docs docs/image_motion.tex
+```

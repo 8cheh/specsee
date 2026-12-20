@@ -1,7 +1,7 @@
 """Local server for the mirror and tilted-film simulation platform.
 
 Run from the project root:
-    python sim_platform/server.py
+    python src/specsee/server.py
 Then open http://127.0.0.1:8891
 """
 from __future__ import annotations
@@ -17,11 +17,11 @@ from urllib.parse import urlparse
 import numpy as np
 
 ROOT = Path(__file__).resolve().parent
-PROJECT = ROOT.parent
-if str(PROJECT) not in sys.path:
-    sys.path.insert(0, str(PROJECT))
+SRC = ROOT.parent
+if str(SRC) not in sys.path:
+    sys.path.insert(0, str(SRC))
 
-from sim_platform.tracer import Scene, aim_film, default_scene, probe_pixel, render, srgb_u8
+from specsee.tracer import Scene, aim_film, default_scene, probe_pixel, render, srgb_u8
 
 HOST = "127.0.0.1"
 PORT = 8891

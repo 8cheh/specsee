@@ -17,7 +17,7 @@ from pathlib import Path
 
 import numpy as np
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 B3_TRANSMISSION = ROOT / "data" / "specdata_bache" / "transmission" / "B3" / "B3.txt"
 
 # Rakić 1995, wavelength nm, n, k. Visible window used by the tracer.

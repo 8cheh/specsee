@@ -32,7 +32,7 @@ from optiland.nonsequential.ir.scene_ir import SamplingPolicy
 from optiland.nonsequential.materials.nsq_material import NSQMaterial, VACUUM
 from optiland.nonsequential.sources.configs import PointSourceConfig
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "optical_model_output" / "optiland_tilted_film.png"
 
 # Optiland frame: x lateral, y height, z distance in front of the mirror.

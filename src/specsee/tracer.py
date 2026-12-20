@@ -18,8 +18,8 @@ import time
 
 import numpy as np
 
-from sim_platform.kernel import pack_film_geom, trace_wavelength
-from sim_platform.materials import (
+from specsee.kernel import pack_film_geom, trace_wavelength
+from specsee.materials import (
     XYZ_TO_SRGB,
     aluminum_nk,
     aluminum_r,

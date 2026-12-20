@@ -1,9 +1,12 @@
 import math
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "legacy"))
 
 from optical_model import (Setup, aggregate_aperture_spectra, aperture_camera_points, camera_imaging_summary,
                            camera_look_at_point, compose_camera_images, dispersion_coverage_summary, load_setup,
@@ -508,7 +511,7 @@ class ThinFilmTests(unittest.TestCase):
         self.assertAlmostEqual(rows[0]["reflectance_camera_spectrum"], 0.4825 + 0.495)
 
     def test_configured_polymer_stack_is_a_visible_high_reflector(self):
-        setup = load_setup(Path(__file__).resolve().parents[1] / "optical_model_input.json")
+        setup = load_setup(Path(__file__).resolve().parents[1] / "legacy" / "optical_model_input.json")
         self.assertEqual([layer["name"] for layer in setup.film_layers], ["PEI", "PDMS"] * 5)
         self.assertTrue(all(layer.get("dispersion") for layer in setup.film_layers))
         rows = tmm_spectrum(setup, [560], 22.62)

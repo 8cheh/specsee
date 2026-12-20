@@ -4,6 +4,15 @@ __pycache__/
 *.nbi
 .numba_cache/
 optical_model_output/
+legacy/optical_model_output/
+*.egg-info/
+build/
+dist/
+docs/*.aux
+docs/*.log
+docs/*.out
+docs/*.toc
+docs/*.synctex.gz
 .pytest_cache/
 .venv/
 venv/

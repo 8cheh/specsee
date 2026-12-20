@@ -21,9 +21,11 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from optical_model import load_setup, mirror_intersection
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "optical_model_output" / "camera_view.png"
 # Drawn with secrets.choice from the 26 samples in
 # https://github.com/8cheh/Specdata_bache (reflection/B3/B3.txt).
@@ -187,7 +189,7 @@ def shade(normal, albedo, light, fill):
 
 
 def render():
-    setup = load_setup(ROOT / "optical_model_input.json")
+    setup = load_setup(Path(__file__).resolve().parent / "optical_model_input.json")
     camera = np.array([setup.camera_x_mm, setup.camera_y_mm, setup.camera_height_mm], dtype=np.float64)
     half = CUBE_SIZE / 2.0
     cube_min = CUBE_CENTER - half
