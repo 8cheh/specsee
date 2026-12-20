@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SpecSee 镜子与倾斜薄膜</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 "Segoe UI", "Microsoft YaHei", sans-serif; background: #101318; color: #e7ebf0; }
+  header { padding: 16px 20px 6px; display: flex; justify-content: space-between; gap: 16px; align-items: end; }
+  h1 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: 0.02em; }
+  header p { margin: 4px 0 0; color: #aeb6c2; max-width: 760px; }
+  #status { color: #9ec0de; min-width: 180px; text-align: right; }
+  main { display: grid; grid-template-columns: 292px 1fr; gap: 14px; padding: 10px 20px 22px; }
+  aside { background: #1a2028; border-radius: 12px; padding: 12px 14px 16px; }
+  label { display: grid; grid-template-columns: 1fr auto; gap: 6px; margin: 9px 0 2px; color: #c5ced8; }
+  input[type=range] { width: 100%; }
+  select, button { width: 100%; margin-top: 8px; padding: 8px; border: 0; border-radius: 7px; background: #2b3340; color: #e7ebf0; }
+  button { background: #3d6d99; cursor: pointer; }
+  button:disabled { opacity: 0.6; }
+  .views { display: grid; gap: 12px; }
+  .panel { background: #1a2028; border-radius: 12px; padding: 10px; }
+  .paths { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  figure { margin: 0; }
+  figcaption { color: #c5ced8; margin-bottom: 6px; }
+  .stage { position: relative; display: inline-block; max-width: 100%; }
+  .stage img, .paths img { display: block; width: 100%; height: auto; background: #0b0d11; border-radius: 8px; }
+  .stage img { width: min(100%, 760px); cursor: crosshair; }
+  #overlay { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+  .bottom { display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 10px; }
+  canvas { width: 100%; background: #0b0d11; border-radius: 8px; display: block; }
+  #view3d { cursor: grab; height: 280px; }
+  #readout { color: #d5dde6; white-space: pre-line; margin-top: 10px; }
+  .hint { color: #8f9aab; font-size: 12px; margin-top: 8px; }
+  @media (max-width: 1100px) {
+    main, .bottom, .paths { grid-template-columns: 1fr; }
+    header { display: block; }
+    #status { text-align: left; margin-top: 8px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>SpecSee</h1>
+    <p>竖直铝镜前放一块离开镜面并倾斜的高分子板。同一个方块可以沿裸镜和薄膜两个方向进入相机。拖动滑条先出预览，松开后按完整光谱重算。点相机画面可看该像素的光谱。</p>
+  </div>
+  <div id="status">准备中</div>
+</header>
+<main>
+  <aside>
+    <label>薄膜左右位置 x <span id="film_x_v"></span></label>
+    <input id="film_x" type="range" min="-120" max="120" step="1" value="-55">
+    <label>薄膜离镜距离 <span id="film_y_v"></span></label>
+    <input id="film_y" type="range" min="8" max="160" step="1" value="45">
+    <label>薄膜高度 z <span id="film_z_v"></span></label>
+    <input id="film_z" type="range" min="40" max="340" step="1" value="210">
+    <label>薄膜左右转角 <span id="film_yaw_deg_v"></span></label>
+    <input id="film_yaw_deg" type="range" min="-35" max="35" step="0.2" value="13.6">
+    <label>薄膜俯仰角 <span id="film_pitch_deg_v"></span></label>
+    <input id="film_pitch_deg" type="range" min="-20" max="20" step="0.2" value="-3.6">
+    <label>薄膜厚度 <span id="film_thickness_v"></span></label>
+    <input id="film_thickness" type="range" min="0.2" max="6" step="0.1" value="1">
+    <label>方块左右位置 <span id="cube_x_v"></span></label>
+    <input id="cube_x" type="range" min="-80" max="80" step="1" value="0">
+    <label>方块离镜距离 <span id="cube_y_v"></span></label>
+    <input id="cube_y" type="range" min="60" max="320" step="1" value="180">
+    <label>相机视场 <span id="fov_deg_v"></span></label>
+    <input id="fov_deg" type="range" min="16" max="52" step="1" value="40">
+    <label>曝光 <span id="exposure_v"></span></label>
+    <input id="exposure" type="range" min="0.4" max="2.2" step="0.05" value="1">
+    <label>薄膜材料</label>
+    <select id="film_preset">
+      <option value="polymer">PMMA，红端吸收略强</option>
+      <option value="b3">B3 实测透过率</option>
+      <option value="clear">透明，无吸收</option>
+    </select>
+    <button id="aim" type="button">让薄膜对准方块</button>
+    <button id="render" type="button">完整重算</button>
+    <div id="readout"></div>
+    <div class="hint">三维视图可拖动旋转。白线是裸镜光路，蓝线是薄膜反射，橙线是薄膜挡住镜面光路后的透射再反射。</div>
+  </aside>
+  <section class="views">
+    <div class="panel">
+      <figure>
+        <figcaption>相机画面。亮度按物理相对强度显示，薄膜像因此比裸镜像暗。</figcaption>
+        <div class="stage">
+          <img id="composite" alt="相机画面">
+          <canvas id="overlay"></canvas>
+        </div>
+      </figure>
+    </div>
+    <div class="paths panel">
+      <figure><figcaption>直视方块，已提亮</figcaption><img id="direct" alt="直视"></figure>
+      <figure><figcaption>裸镜反射，已提亮</figcaption><img id="bare" alt="裸镜反射"></figure>
+      <figure><figcaption>薄膜反射，已提亮</figcaption><img id="film" alt="薄膜反射"></figure>
+      <figure><figcaption>透射后再反射，已提亮</figcaption><img id="through" alt="透射后再反射"></figure>
+    </div>
+    <div class="bottom">
+      <figure class="panel"><figcaption>三维布置。拖动旋转。</figcaption><canvas id="view3d" width="640" height="280"></canvas></figure>
+      <figure class="panel"><figcaption>俯视：横轴 x，纵轴离镜距离 y</figcaption><canvas id="top" width="520" height="280"></canvas></figure>
+      <figure class="panel"><figcaption>侧视：横轴离镜距离 y，纵轴高度 z</figcaption><canvas id="side" width="520" height="280"></canvas></figure>
+    </div>
+    <div class="panel">
+      <figure><figcaption>各条光路的光谱能量。点相机画面后，细线是该像素。</figcaption><canvas id="spectrum" width="1100" height="250"></canvas></figure>
+    </div>
+  </section>
+</main>
+<script>
+const ids = ["film_x","film_y","film_z","film_yaw_deg","film_pitch_deg","film_thickness","cube_x","cube_y","fov_deg","exposure"];
+const units = {film_x:" mm", film_y:" mm", film_z:" mm", film_yaw_deg:"°", film_pitch_deg:"°", film_thickness:" mm", cube_x:" mm", cube_y:" mm", fov_deg:"°", exposure:""};
+let scene = null;
+let latest = null;
+let probe = null;
+let timer = 0;
+let requestId = 0;
+let yaw3 = 0.7;
+let pitch3 = 0.42;
+let drag = null;
+
+function showValues() {
+  for (const id of ids) {
+    document.getElementById(id + "_v").textContent = document.getElementById(id).value + units[id];
+  }
+}
+
+function payload(aim, preview) {
+  const data = {aim_film: !!aim, preview: !!preview, film_preset: document.getElementById("film_preset").value};
+  for (const id of ids) data[id] = Number(document.getElementById(id).value);
+  if (scene) {
+    for (const key of ["camera_x","camera_y","camera_z","cube_z","cube_size","mirror_width","mirror_height","film_width","film_height","light_x","light_y","light_z","image_width","image_height","wavelength_count"]) {
+      data[key] = scene[key];
+    }
+  }
+  return data;
+}
+
+function applyScene(next) {
+  scene = next;
+  for (const id of ids) document.getElementById(id).value = next[id];
+  document.getElementById("film_preset").value = next.film_preset;
+  showValues();
+}
+
+function drawRays(ctx, rays, X, Y, a, b) {
+  const styles = [["mirror", "#f2f4f7"], ["film", "#7eb6e0"], ["through", "#e0a15a"]];
+  for (const [key, color] of styles) {
+    const points = rays[key] || [];
+    if (points.length < 2) continue;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    points.forEach((point, index) => {
+      const x = X(point[a]);
+      const y = Y(point[b]);
+      if (index === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+  }
+}
+
+function drawSide(layout, rays) {
+  const canvas = document.getElementById("side");
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const y0 = -40, y1 = 700, z0 = -20, z1 = 540;
+  const X = y => (y - y0) / (y1 - y0) * canvas.width;
+  const Y = z => canvas.height - (z - z0) / (z1 - z0) * canvas.height;
+  ctx.strokeStyle = "#8d97a6";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(X(0), Y(0));
+  ctx.lineTo(X(680), Y(0));
+  ctx.stroke();
+  ctx.strokeStyle = "#d0d5dc";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(X(0), Y(0));
+  ctx.lineTo(X(0), Y(layout.mirror_height));
+  ctx.stroke();
+  ctx.fillStyle = "rgba(126,182,224,0.28)";
+  ctx.beginPath();
+  ctx.moveTo(X(layout.film[0][1]), Y(layout.film[0][2]));
+  ctx.lineTo(X(layout.film[1][1]), Y(layout.film[1][2]));
+  ctx.lineTo(X(layout.film_back[1][1]), Y(layout.film_back[1][2]));
+  ctx.lineTo(X(layout.film_back[0][1]), Y(layout.film_back[0][2]));
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = "#7eb6e0";
+  ctx.stroke();
+  drawRays(ctx, rays, X, Y, 1, 2);
+  ctx.fillStyle = "#d4654a";
+  const half = layout.cube_size / 2;
+  ctx.fillRect(X(layout.cube[1] - half), Y(layout.cube[2] + half), X(layout.cube[1] + half) - X(layout.cube[1] - half), Y(layout.cube[2] - half) - Y(layout.cube[2] + half));
+  ctx.fillStyle = "#f2f4f7";
+  ctx.beginPath();
+  ctx.arc(X(layout.camera[1]), Y(layout.camera[2]), 5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#f0d48a";
+  ctx.beginPath();
+  ctx.arc(X(layout.light[1]), Y(layout.light[2]), 4, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawTop(layout, rays) {
+  const canvas = document.getElementById("top");
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const x0 = -180, x1 = 180, y0 = -40, y1 = 700;
+  const X = x => (x - x0) / (x1 - x0) * canvas.width;
+  const Y = y => canvas.height - (y - y0) / (y1 - y0) * canvas.height;
+  ctx.strokeStyle = "#d0d5dc";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(X(layout.mirror[0]), Y(0));
+  ctx.lineTo(X(layout.mirror[1]), Y(0));
+  ctx.stroke();
+  ctx.fillStyle = "rgba(126,182,224,0.28)";
+  ctx.beginPath();
+  ctx.moveTo(X(layout.film[0][0]), Y(layout.film[0][1]));
+  ctx.lineTo(X(layout.film[1][0]), Y(layout.film[1][1]));
+  ctx.lineTo(X(layout.film_back[1][0]), Y(layout.film_back[1][1]));
+  ctx.lineTo(X(layout.film_back[0][0]), Y(layout.film_back[0][1]));
+  ctx.closePath();
+  ctx.fill();
+  drawRays(ctx, rays, X, Y, 0, 1);
+  ctx.fillStyle = "#d4654a";
+  const half = layout.cube_size / 2;
+  ctx.fillRect(X(layout.cube[0] - half), Y(layout.cube[1] + half), X(layout.cube[0] + half) - X(layout.cube[0] - half), Y(layout.cube[1] - half) - Y(layout.cube[1] + half));
+  ctx.fillStyle = "#f2f4f7";
+  ctx.beginPath();
+  ctx.arc(X(layout.camera[0]), Y(layout.camera[1]), 5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#f0d48a";
+  ctx.beginPath();
+  ctx.arc(X(layout.light[0]), Y(layout.light[1]), 4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#aeb6c2";
+  ctx.fillText("镜子", X(layout.mirror[1]) - 36, Y(0) - 8);
+  ctx.fillText("薄膜", X(layout.film[1][0]) + 6, Y(layout.film[1][1]));
+  ctx.fillText("方块", X(layout.cube[0]) + 8, Y(layout.cube[1]));
+  ctx.fillText("相机", X(layout.camera[0]) + 8, Y(layout.camera[1]));
+  ctx.fillText("灯", X(layout.light[0]) + 8, Y(layout.light[1]));
+}
+
+function project3(point, canvas) {
+  const cx = 0, cy = 180, cz = 160;
+  let x = point[0] - cx, y = point[1] - cy, z = point[2] - cz;
+  const cyaw = Math.cos(yaw3), syaw = Math.sin(yaw3);
+  const x1 = x * cyaw - y * syaw;
+  const y1 = x * syaw + y * cyaw;
+  const cp = Math.cos(pitch3), sp = Math.sin(pitch3);
+  const y2 = y1 * cp - z * sp;
+  const z2 = y1 * sp + z * cp;
+  const scale = 0.72;
+  return [canvas.width * 0.5 + x1 * scale, canvas.height * 0.62 - z2 * scale, y2];
+}
+
+function draw3d(layout, rays) {
+  const canvas = document.getElementById("view3d");
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const line = (a, b, color, width) => {
+    const p = project3(a, canvas), q = project3(b, canvas);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width || 1.4;
+    ctx.beginPath();
+    ctx.moveTo(p[0], p[1]);
+    ctx.lineTo(q[0], q[1]);
+    ctx.stroke();
+  };
+  for (let x = -160; x <= 160; x += 40) line([x, 0, 0], [x, 640, 0], "#2c3440", 1);
+  for (let y = 0; y <= 640; y += 40) line([-160, y, 0], [160, y, 0], "#2c3440", 1);
+  const mw = layout.mirror[1], mh = layout.mirror_height;
+  line([-mw, 0, 0], [mw, 0, 0], "#d5dbe3", 2);
+  line([-mw, 0, mh], [mw, 0, mh], "#d5dbe3", 2);
+  line([-mw, 0, 0], [-mw, 0, mh], "#d5dbe3", 2);
+  line([mw, 0, 0], [mw, 0, mh], "#d5dbe3", 2);
+  const corners = layout.film_corners;
+  const edges = [[0,1],[0,2],[1,3],[2,3],[4,5],[4,6],[5,7],[6,7],[0,4],[1,5],[2,6],[3,7]];
+  for (const [i, j] of edges) line(corners[i], corners[j], "#7eb6e0", 1.5);
+  const b = layout.cube_box;
+  const cubeCorners = [
+    [b[0], b[1], b[2]], [b[3], b[1], b[2]], [b[0], b[4], b[2]], [b[3], b[4], b[2]],
+    [b[0], b[1], b[5]], [b[3], b[1], b[5]], [b[0], b[4], b[5]], [b[3], b[4], b[5]],
+  ];
+  const cubeEdges = [[0,1],[0,2],[1,3],[2,3],[4,5],[4,6],[5,7],[6,7],[0,4],[1,5],[2,6],[3,7]];
+  for (const [i, j] of cubeEdges) line(cubeCorners[i], cubeCorners[j], "#d4654a", 1.6);
+  const styles = [["mirror", "#f2f4f7"], ["film", "#7eb6e0"], ["through", "#e0a15a"]];
+  for (const [key, color] of styles) {
+    const points = rays[key] || [];
+    for (let i = 1; i < points.length; i++) line(points[i - 1], points[i], color, 1.6);
+  }
+  const cam = project3(layout.camera, canvas);
+  const lamp = project3(layout.light, canvas);
+  ctx.fillStyle = "#f2f4f7";
+  ctx.beginPath(); ctx.arc(cam[0], cam[1], 4, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#f0d48a";
+  ctx.beginPath(); ctx.arc(lamp[0], lamp[1], 4, 0, Math.PI * 2); ctx.fill();
+}
+
+function drawOverlay(data) {
+  const image = document.getElementById("composite");
+  const canvas = document.getElementById("overlay");
+  const width = image.clientWidth, height = image.clientHeight;
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, width, height);
+  if (!data || !scene) return;
+  const sx = width / scene.image_width;
+  const sy = height / scene.image_height;
+  const marks = [["cube", "#f0d48a", "方块"], ["mirror", "#f2f4f7", "裸镜"], ["film", "#7eb6e0", "薄膜"]];
+  for (const [key, color, label] of marks) {
+    const point = data.markers[key];
+    if (!point) continue;
+    const x = point[0] * sx, y = point[1] * sy;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(x, y, 8, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.fillText(label, x + 10, y - 6);
+  }
+}
+
+function drawSpectrum(wavelength, spectrum, pixelSpectrum) {
+  const canvas = document.getElementById("spectrum");
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const keys = [["direct","#d4654a","直视"],["bare","#e7e2d8","裸镜"],["film","#7eb6e0","薄膜"],["through","#e0a15a","透射再反射"]];
+  let peak = 1e-6;
+  for (const [key] of keys) for (const v of spectrum[key]) peak = Math.max(peak, v);
+  const left = 42, right = canvas.width - 16, top = 18, bottom = canvas.height - 32;
+  ctx.strokeStyle = "#3a4350";
+  ctx.strokeRect(left, top, right - left, bottom - top);
+  ctx.fillStyle = "#8f9aab";
+  for (let i = 0; i <= 4; i++) {
+    const y = top + (bottom - top) * i / 4;
+    ctx.strokeStyle = "#2a313c";
+    ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(right, y); ctx.stroke();
+  }
+  const xOf = (wl) => left + (wl - wavelength[0]) / (wavelength[wavelength.length - 1] - wavelength[0]) * (right - left);
+  for (const [key, color] of keys) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    spectrum[key].forEach((value, i) => {
+      const x = xOf(wavelength[i]);
+      const y = bottom - value / peak * (bottom - top);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+  }
+  if (pixelSpectrum) {
+    let pixelPeak = 1e-6;
+    for (const [key] of keys) for (const v of pixelSpectrum[key] || []) pixelPeak = Math.max(pixelPeak, v);
+    for (const [key, color] of keys) {
+      const values = pixelSpectrum[key] || [];
+      ctx.strokeStyle = color;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      values.forEach((value, i) => {
+        const x = xOf(wavelength[i]);
+        const y = bottom - value / pixelPeak * (bottom - top);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+  ctx.fillStyle = "#aeb6c2";
+  ctx.fillText(wavelength[0] + " nm", left, canvas.height - 10);
+  ctx.fillText(wavelength[wavelength.length - 1] + " nm", right - 52, canvas.height - 10);
+  keys.forEach((item, i) => { ctx.fillStyle = item[1]; ctx.fillText(item[2], left + 10, top + 16 + i * 16); });
+}
+
+function readout(data) {
+  const e = data.energy;
+  const sep = data.markers.separation_px;
+  const lines = [
+    "裸镜能量 " + e.bare.toFixed(1),
+    "薄膜能量 " + e.film.toFixed(1),
+    "透射再反射能量 " + e.through.toFixed(1),
+    "直视能量 " + e.direct.toFixed(1),
+    sep == null ? "两个像的间距：未同时进入画面" : "两个像中心相距 " + sep.toFixed(1) + " 像素",
+    "计算 " + Math.round(data.render_ms) + " ms"
+  ];
+  const cubePx = data.markers.cube_angular_px || 12;
+  if (e.through > e.bare && e.through > 1) lines.push("方块的镜面反射光线穿过了薄膜，这一路要走两遍薄膜。");
+  if (sep != null && sep > cubePx && e.film > 1 && (e.bare > 1 || e.through > 1)) lines.push("薄膜像和镜面这一侧的像已经分开。");
+  else if (e.film > 1) lines.push("薄膜像还在，但和镜面像靠得太近，或者还没对准相机。");
+  if (data.material) {
+    lines.push("PMMA n(450)=" + data.material.n_450.toFixed(4) + "  n(650)=" + data.material.n_650.toFixed(4));
+    lines.push("铝镜正入射 R(550)=" + data.material.mirror_r_550.toFixed(3));
+    lines.push("薄膜正入射反射约 " + (data.material.film_r_normal * 100).toFixed(1) + "%");
+  }
+  document.getElementById("readout").textContent = lines.join("\n");
+}
+
+function showResult(data) {
+  latest = data;
+  applyScene(data.scene);
+  for (const key of ["composite","direct","bare","film","through"]) {
+    document.getElementById(key).src = "data:image/png;base64," + data.images[key];
+  }
+  drawTop(data.layout, data.rays);
+  drawSide(data.layout, data.rays);
+  draw3d(data.layout, data.rays);
+  drawSpectrum(data.wavelength_nm, data.spectrum, probe ? probe.spectrum : null);
+  readout(data);
+  requestAnimationFrame(() => drawOverlay(data));
+}
+
+async function compute(aim, preview) {
+  const status = document.getElementById("status");
+  const button = document.getElementById("render");
+  const id = ++requestId;
+  button.disabled = true;
+  status.textContent = preview ? "预览计算中" : "完整计算中";
+  try {
+    const response = await fetch("/api/render", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(payload(aim, preview))});
+    const data = await response.json();
+    if (id !== requestId) return;
+    if (data.error) throw new Error(data.error);
+    probe = null;
+    showResult(data);
+    status.textContent = (preview ? "预览已更新，" : "已更新，") + Math.round(data.render_ms) + " ms";
+  } catch (err) {
+    if (id === requestId) status.textContent = "计算失败：" + err.message;
+  } finally {
+    if (id === requestId) button.disabled = false;
+  }
+}
+
+function schedulePreview() {
+  showValues();
+  clearTimeout(timer);
+  timer = setTimeout(() => compute(false, true), 80);
+}
+
+for (const id of ids) {
+  const input = document.getElementById(id);
+  input.addEventListener("input", schedulePreview);
+  input.addEventListener("change", () => { clearTimeout(timer); compute(false, false); });
+}
+document.getElementById("film_preset").addEventListener("change", () => { clearTimeout(timer); compute(false, false); });
+document.getElementById("render").addEventListener("click", () => { clearTimeout(timer); compute(false, false); });
+document.getElementById("aim").addEventListener("click", () => { clearTimeout(timer); compute(true, false); });
+
+document.getElementById("composite").addEventListener("click", async (event) => {
+  if (!scene || !latest) return;
+  const image = event.currentTarget;
+  const rect = image.getBoundingClientRect();
+  const col = Math.round((event.clientX - rect.left) / rect.width * scene.image_width);
+  const row = Math.round((event.clientY - rect.top) / rect.height * scene.image_height);
+  const body = payload(false, false);
+  body.col = col;
+  body.row = row;
+  body.image_width = scene.image_width;
+  body.image_height = scene.image_height;
+  body.wavelength_count = scene.wavelength_count;
+  const response = await fetch("/api/probe", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  probe = await response.json();
+  if (!probe.error) drawSpectrum(latest.wavelength_nm, latest.spectrum, probe.spectrum);
+});
+
+const view = document.getElementById("view3d");
+view.addEventListener("pointerdown", (event) => { drag = {x: event.clientX, y: event.clientY}; view.setPointerCapture(event.pointerId); });
+view.addEventListener("pointermove", (event) => {
+  if (!drag || !latest) return;
+  yaw3 += (event.clientX - drag.x) * 0.01;
+  pitch3 = Math.max(-0.2, Math.min(1.2, pitch3 + (event.clientY - drag.y) * 0.01));
+  drag = {x: event.clientX, y: event.clientY};
+  draw3d(latest.layout, latest.rays);
+});
+view.addEventListener("pointerup", () => { drag = null; });
+window.addEventListener("resize", () => { if (latest) drawOverlay(latest); });
+document.getElementById("composite").addEventListener("load", () => { if (latest) drawOverlay(latest); });
+
+fetch("/api/default").then(r => r.json()).then(data => {
+  showResult(data);
+  document.getElementById("status").textContent = "已更新，" + Math.round(data.render_ms) + " ms";
+}).catch(err => { document.getElementById("status").textContent = "无法载入：" + err.message; });
+</script>
+</body>
+</html>

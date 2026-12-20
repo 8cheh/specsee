@@ -1,0 +1,33 @@
+# SpecSee
+
+桌面光谱仿真：竖直铝镜前面放一块离开镜面、并且可以倾斜的高分子板。相机在镜子正前方，能同时看到方块本身、裸镜反射，以及薄膜反射。薄膜转到挡住镜面光路时，裸镜这一路变成先透过薄膜、再被镜子反射、再透回来。
+
+坐标单位是毫米。桌面 `z = 0`，镜面 `y = 0`，宽度沿 `x`，高度沿 `z`。相机和方块都在 `y > 0`。默认相机在 `(0, 600, 450)`，方块约 `20 × 20 × 20`。
+
+## 运行
+
+```powershell
+python -m pip install -r requirements-optics.txt
+python sim_platform/server.py
+```
+
+浏览器打开 http://127.0.0.1:8891 。拖动滑条先出预览，松开后按完整光谱重算。点相机画面可以看该像素的分路光谱。
+
+## 物理内核
+
+- 相机光线在薄膜的前后表面和四个侧面上按菲涅耳公式分成反射和透射，镜子保持镜面反射。
+- PMMA 折射率用 Sultanova、Kasarova、Nikolov，Acta Phys. Pol. A 116, 585 (2009) 的 Sellmeier 拟合，折射率随波长变化。
+- 铝镜用 Rakić, Appl. Opt. 34, 4755 (1995) 的 `n, k`，反射率随波长和入射角变化。
+- 照明用 CIE D65。方块和桌面按朗伯面着色，并追踪到灯的阴影光线；阴影穿过薄膜时计入菲涅耳透过和体内吸收。
+- 颜色由 CIE 1931 2° 配色函数积分到 XYZ，再转到线性 sRGB 并做 sRGB 编码。
+- 高分子板可选弱吸收 PMMA、实测样品 B3，或无吸收透明板。B3 光谱来自 [Specdata_bache](https://github.com/8cheh/Specdata_bache)。
+
+实时画面用确定性分光，不用蒙特卡洛。薄膜单面反射大约 4%，随机采样在这个亮度上噪声太大。
+
+## 检查
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+较早的覆膜薄层模型和 Optiland 场景还留在仓库里，交互平台以 `sim_platform` 为准。

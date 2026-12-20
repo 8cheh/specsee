@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+*.nbc
+*.nbi
+.numba_cache/
+optical_model_output/
+.pytest_cache/
+.venv/
+venv/
+.env
+.env.*
