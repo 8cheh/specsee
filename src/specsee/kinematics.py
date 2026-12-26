@@ -110,6 +110,8 @@ def _as_continuous_pixel(pixel, pixel_coord: str = "continuous") -> tuple[float,
     if pixel_coord not in VALID_PIXEL_COORDS:
         raise ValueError(f"pixel_coord 必须是 'continuous' 或 'index'，收到 {pixel_coord!r}")
     col, row = float(pixel[0]), float(pixel[1])
+    if not (np.isfinite(col) and np.isfinite(row)):
+        raise ValueError("像素坐标必须是有限数值")
     if pixel_coord == "index":
         col += 0.5
         row += 0.5
@@ -205,8 +207,8 @@ def check_image_visibility(point, kind: str, scene: Scene, basis) -> dict:
     if kind == "film":
         normal, _, _, front, _ = film_basis(scene)
         virtual = film_image(point, scene)
-        if float(np.dot(point - front, normal)) * float(np.dot(camera - front, normal)) <= 0.0:
-            return {"visible": False, "pixel": None, "virtual": virtual.tolist(), "hit": None, "reason": "物体与相机不在薄膜同侧"}
+        if float(np.dot(camera - front, normal)) <= 0.0 or float(np.dot(point - front, normal)) <= 0.0:
+            return {"visible": False, "pixel": None, "virtual": virtual.tolist(), "hit": None, "reason": "物体或相机不在薄膜正面一侧"}
         vec = virtual - camera
         dist = float(np.linalg.norm(vec))
         if dist <= EPS:
@@ -294,6 +296,8 @@ def invert_film(pixel, scene: Scene, basis, z: float | None = None, *, pixel_coo
     camera = basis[0]
     direction = pixel_direction(pixel, scene, basis, pixel_coord=pixel_coord)
     normal, _, _, front, _ = film_basis(scene)
+    if float(np.dot(camera - front, normal)) <= 0.0:
+        return {"ok": False, "reason": "相机不在薄膜正面一侧"}
     t_film = _plane_hit(camera, direction, front, normal)
     if t_film is None:
         return {"ok": False, "reason": "薄膜光线没有打到薄膜正面"}
@@ -312,8 +316,8 @@ def invert_film(pixel, scene: Scene, basis, z: float | None = None, *, pixel_coo
     point = reflect_point(virtual, front, normal)
     if point[1] <= 0.0:
         return {"ok": False, "reason": "薄膜反演点不在镜前"}
-    if float(np.dot(point - front, normal)) * float(np.dot(camera - front, normal)) <= 0.0:
-        return {"ok": False, "reason": "物体与相机不在薄膜同侧"}
+    if float(np.dot(point - front, normal)) <= 0.0:
+        return {"ok": False, "reason": "物体与相机不在薄膜正面同侧"}
     return {"ok": True, "object": point.tolist(), "virtual": virtual.tolist(), "hit": hit.tolist()}
 
 
@@ -339,6 +343,8 @@ def object_ray(pixel, kind: str, scene: Scene, basis, *, pixel_coord: str = "con
         return {"ok": True, "origin": hit, "direction": reflected, "hit": hit}
     if kind == "film":
         normal, _, _, front, _ = film_basis(scene)
+        if float(np.dot(camera - front, normal)) <= 0.0:
+            return {"ok": False, "reason": "相机不在薄膜正面一侧"}
         t = _plane_hit(camera, direction, front, normal)
         if t is None:
             return {"ok": False, "reason": "薄膜光线没有打到薄膜正面"}
@@ -387,6 +393,8 @@ def invert_pair(
     *,
     pixel_coord: str = "continuous",
 ) -> dict:
+    if not np.isfinite(gap_tol_mm) or gap_tol_mm <= 0.0:
+        raise ValueError("gap_tol_mm 必须是正数")
     ray_a = object_ray(pixel_a, kind_a, scene, basis, pixel_coord=pixel_coord)
     ray_b = object_ray(pixel_b, kind_b, scene, basis, pixel_coord=pixel_coord)
     if not ray_a["ok"]:
@@ -404,8 +412,8 @@ def invert_pair(
     if "film" in (kind_a, kind_b):
         normal, _, _, front, _ = film_basis(scene)
         camera = basis[0]
-        if float(np.dot(point - front, normal)) * float(np.dot(camera - front, normal)) <= 0.0:
-            return {"ok": False, "reason": "物体与相机不在薄膜同侧", "gap_mm": found["gap_mm"]}
+        if float(np.dot(camera - front, normal)) <= 0.0 or float(np.dot(point - front, normal)) <= 0.0:
+            return {"ok": False, "reason": "物体或相机不在薄膜正面一侧", "gap_mm": found["gap_mm"]}
     return {"ok": True, "object": point.tolist(), "gap_mm": found["gap_mm"]}
 
 
@@ -631,6 +639,7 @@ def motion_forward(start, end, scene: Scene | None = None, look_at=None) -> dict
         },
         "delta_pixel": delta_pixel,
         "look_at": resolved_look_at.tolist(),
+        "image_size": [int(scene.image_width), int(scene.image_height)],
         "pixel_coord": "continuous",
         "model": "point_object_front_film",
     }
@@ -689,8 +698,6 @@ def main() -> None:
     parser.add_argument("--to", dest="end", nargs=2, type=float, metavar=("C", "D"))
     parser.add_argument("--look-at", dest="look_at", nargs=3, type=float, metavar=("X", "Y", "Z"),
                         help="Fixed camera look-at point (defaults to the fixed camera of default_scene).")
-    parser.add_argument("--pixel-coord", choices=("continuous", "index"), default="continuous",
-                        help="Coordinate convention for inverse pixel inputs (continuous or integer index).")
     parser.add_argument("--invert", action="store_true", help="Treat the predicted pixels as observations and recover the motion.")
     args = parser.parse_args()
     scene = default_scene()
@@ -708,7 +715,6 @@ def main() -> None:
         forward["end"]["pixel"],
         scene,
         look_at=forward["look_at"],
-        pixel_coord=args.pixel_coord,
     )
     print(json.dumps({"forward": forward, "inverse": recovered}, ensure_ascii=False, indent=2))
 

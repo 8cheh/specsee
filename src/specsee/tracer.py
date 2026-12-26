@@ -204,8 +204,14 @@ def camera_basis(scene: Scene, look_at=None) -> tuple[np.ndarray, np.ndarray, np
     """Orthonormal camera frame shared by the raster tracer and kinematics."""
     camera = scene.camera()
     target = scene.camera_look_at() if look_at is None else np.asarray(look_at, dtype=float)
-    forward = unit(target - camera)
+    delta = target - camera
+    dist = float(np.linalg.norm(delta))
+    if dist <= GEOM_EPS:
+        raise ValueError("相机位置与瞄准点重合，无法构造相机坐标系")
+    forward = delta / dist
     world_up = np.array([0.0, 0.0, 1.0])
+    if abs(float(np.dot(forward, world_up))) > 0.999:
+        world_up = np.array([1.0, 0.0, 0.0])
     right = np.cross(forward, world_up)
     right /= np.linalg.norm(right)
     up = np.cross(right, forward)
@@ -512,7 +518,11 @@ def image_markers(scene: Scene, camera, forward, right, up) -> dict:
                 mirror_px = _project(mirror_virtual, camera, forward, right, up, scene)
 
     film_px = None
-    if cube[1] > 0.0 and float(np.dot(cube - front, normal)) * float(np.dot(camera - front, normal)) > 0.0:
+    if (
+        cube[1] > 0.0
+        and float(np.dot(camera - front, normal)) > 0.0
+        and float(np.dot(cube - front, normal)) > 0.0
+    ):
         vec = film_virtual - camera
         dist = float(np.linalg.norm(vec))
         if dist > GEOM_EPS:

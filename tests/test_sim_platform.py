@@ -215,6 +215,51 @@ class TiltedFilmPlatformTest(unittest.TestCase):
         self.assertEqual(locked.camera_mode, "fixed")
         np.testing.assert_allclose(locked.fixed_look_at(), [20.0, -160.0, locked.cube_z])
 
+        # Method names and unknown keys are ignored; non-finite values are rejected.
+        safe = scene_from_payload({"camera": "ignored", "unknown_field": 123})
+        self.assertEqual(safe.camera_y, 600.0)
+        with self.assertRaises(ValueError):
+            scene_from_payload({"cube_x": float("nan")})
+        with self.assertRaises(ValueError):
+            scene_from_payload({"wavelength_start": 650.0, "wavelength_stop": 500.0})
+        with self.assertRaises(ValueError):
+            handle_kinematics_inverse({"start_pixels": {}, "end_pixels": {}, "z": float("nan")})
+
+    def test_single_pixel_trace_does_not_truncate_film_hits(self):
+        from specsee.materials import aluminum_nk
+        from specsee.tracer import bulk_alpha_per_mm, camera_rays
+
+        scene = aim_film(Scene(
+            film_x=0.0, film_y=45.0, film_z=200.0,
+            film_width=80.0, film_height=80.0,
+            image_width=280, image_height=196, wavelength_count=8,
+        ))
+        res = render(scene)
+        through_img = res["images"]["through"].sum(axis=2)
+        row, col = np.unravel_index(np.argmax(through_img), through_img.shape)
+        idx = int(row) * scene.image_width + int(col)
+        origin, direction, *_ = camera_rays(scene)
+        geom, cube_box, mirror = _scene_buffers(scene)
+        n_f = float(pmma_n(550.0))
+        al_n, al_k = aluminum_nk(550.0)
+        alpha = bulk_alpha_per_mm(scene, 550.0, n_f)
+
+        _, w1, _, _, k1, *_ = trace_wavelength(
+            origin[idx:idx + 1], direction[idx:idx + 1], geom, cube_box, mirror, scene.light(),
+            n_f, float(al_n), float(al_k), alpha, scene.max_depth, 1e-5,
+        )
+        batch_o = np.repeat(origin[idx:idx + 1], 20, axis=0)
+        batch_d = np.repeat(direction[idx:idx + 1], 20, axis=0)
+        batch_d[1:] = np.array([0.0, 0.0, 1.0])
+        p2, w2, _, _, k2, *_ = trace_wavelength(
+            batch_o, batch_d, geom, cube_box, mirror, scene.light(),
+            n_f, float(al_n), float(al_k), alpha, scene.max_depth, 1e-5,
+        )
+        mask0 = p2 == 0
+        self.assertGreater(len(k1), 6)
+        self.assertEqual(k1.tolist(), k2[mask0].tolist())
+        np.testing.assert_allclose(w1, w2[mask0])
+
 
 if __name__ == "__main__":
     unittest.main()

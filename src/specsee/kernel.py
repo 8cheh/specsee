@@ -319,8 +319,8 @@ def trace_wavelength(
     max_depth, throughput_min,
 ):
     count = origins.shape[0]
-    # Upper bound: a few recorded hits per pixel.
-    cap = count * 6
+    # Keep a generous minimum buffer so single-pixel probes never truncate deep film trees.
+    cap = max(count * 8, 256)
     out_pixel = np.empty(cap, dtype=np.int32)
     out_weight = np.empty(cap, dtype=np.float64)
     out_length = np.empty(cap, dtype=np.float64)
@@ -501,10 +501,12 @@ def trace_wavelength(
                     refl_seq, refl_len = seq, seq_len
                     refl_enter = enter_face
                     refl_internal = 1
+                    refl_cross = crossings + 1.0
                 else:
                     refl_seq, refl_len = _append_event(seq, seq_len, EV_FILM_REFLECT)
                     refl_enter = -1
                     refl_internal = 0
+                    refl_cross = crossings
                 stack_ox[top] = hx + rx * EPS
                 stack_oy[top] = hy + ry * EPS
                 stack_oz[top] = hz + rz * EPS
@@ -513,7 +515,7 @@ def trace_wavelength(
                 stack_dz[top] = rz
                 stack_w[top] = weight * reflectance
                 stack_len[top] = length
-                stack_cross[top] = crossings
+                stack_cross[top] = refl_cross
                 stack_inside[top] = 1 if inside else 0
                 stack_seq[top] = refl_seq
                 stack_seq_len[top] = refl_len

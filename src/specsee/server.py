@@ -6,6 +6,7 @@ Then open http://127.0.0.1:8891
 """
 from __future__ import annotations
 
+from dataclasses import fields
 import json
 import struct
 import sys
@@ -61,7 +62,12 @@ def encode_image(linear: np.ndarray, stretch: bool) -> str:
     return base64.b64encode(png_bytes(srgb_u8(shown))).decode("ascii")
 
 
+SCENE_FIELD_NAMES = {f.name for f in fields(Scene)}
+
+
 def scene_from_payload(payload: dict, *, allow_preview: bool = True) -> Scene:
+    if not isinstance(payload, dict):
+        raise ValueError("请求体必须是 JSON 对象")
     scene = default_scene()
     for key, value in payload.items():
         if key == "film_preset":
@@ -70,14 +76,20 @@ def scene_from_payload(payload: dict, *, allow_preview: bool = True) -> Scene:
         elif key == "camera_mode":
             if value in {"fixed", "follow_mirror"}:
                 scene.camera_mode = value
-        elif hasattr(scene, key):
+        elif key in SCENE_FIELD_NAMES:
             current = getattr(scene, key)
-            setattr(scene, key, type(current)(value))
+            casted = type(current)(value)
+            if isinstance(casted, float) and not np.isfinite(casted):
+                raise ValueError(f"参数 {key} 必须是有限数值")
+            setattr(scene, key, casted)
     scene.image_width = int(np.clip(scene.image_width, 160, 720))
     scene.image_height = int(np.clip(scene.image_height, 120, 520))
     scene.wavelength_count = int(np.clip(scene.wavelength_count, 4, 32))
+    scene.fov_deg = float(np.clip(scene.fov_deg, 5.0, 120.0))
     scene.film_thickness = float(np.clip(scene.film_thickness, 0.05, 8.0))
     scene.film_y = float(max(scene.film_y, 0.5 * scene.film_thickness + 1.0))
+    if scene.wavelength_stop < scene.wavelength_start:
+        raise ValueError("wavelength_stop 不能小于 wavelength_start")
     if allow_preview and payload.get("preview"):
         scene.image_width = 280
         scene.image_height = 196
@@ -169,6 +181,8 @@ def handle_kinematics_inverse(payload: dict) -> dict:
     look_at = _parse_look_at(payload, scene)
     z = payload.get("z")
     z_val = None if z is None or z == "" else float(z)
+    if z_val is not None and not np.isfinite(z_val):
+        raise ValueError("z 必须是有限数值")
     gap_tol_mm = float(payload.get("gap_tol_mm", 1.0))
     if not np.isfinite(gap_tol_mm) or gap_tol_mm <= 0.0:
         raise ValueError("gap_tol_mm 必须是正数")
@@ -224,8 +238,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path = urlparse(self.path).path
         length = int(self.headers.get("Content-Length", "0"))
-        payload = json.loads(self.rfile.read(length) or b"{}")
         try:
+            payload = json.loads(self.rfile.read(length) or b"{}")
             if path == "/api/render":
                 scene = scene_from_payload(payload)
                 body = json.dumps(pack(scene)).encode("utf-8")

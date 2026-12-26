@@ -190,6 +190,21 @@ class ImageMotionTest(unittest.TestCase):
         ext_clipped = extract_rendered_pixels(clipped_render, clipped_scene)
         self.assertTrue(ext_clipped["details"]["film"]["clipped_by_aperture"])
 
+    def test_front_face_side_and_invalid_inputs_are_rejected(self):
+        # Flip the film 180 deg around z so both camera and object sit on its back side.
+        flipped = default_scene()
+        flipped.film_yaw_deg = 180.0
+        basis = camera_basis(flipped)
+        pred = predict_images(0.0, 180.0, flipped, basis)
+        self.assertIsNone(pred["pixel"]["film"])
+        self.assertFalse(pred["visible"]["film"])
+
+        # Non-finite pixels and degenerate camera look_at raise ValueError.
+        with self.assertRaises(ValueError):
+            pixel_direction((float("nan"), 100.0), self.scene, camera_basis(self.scene))
+        with self.assertRaises(ValueError):
+            camera_basis(self.scene, self.scene.camera())
+
 
 if __name__ == "__main__":
     unittest.main()

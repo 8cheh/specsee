@@ -222,6 +222,7 @@
 const ids = ["film_x","film_y","film_z","film_yaw_deg","film_pitch_deg","film_thickness","cube_x","cube_y","fov_deg","exposure"];
 const units = {film_x:" mm", film_y:" mm", film_z:" mm", film_yaw_deg:"°", film_pitch_deg:"°", film_thickness:" mm", cube_x:" mm", cube_y:" mm", fov_deg:"°", exposure:""};
 let scene = null;
+let fullRenderSpec = {image_width: 560, image_height: 392, wavelength_count: 16};
 let latest = null;
 let probe = null;
 let kinForward = null;
@@ -255,14 +256,24 @@ function payload(aim, preview, lockCamera) {
     }
   }
   if (scene) {
-    for (const key of ["camera_x","camera_y","camera_z","look_at_x","look_at_y","look_at_z","cube_z","cube_size","mirror_width","mirror_height","film_width","film_height","light_x","light_y","light_z","image_width","image_height","wavelength_start","wavelength_stop","wavelength_count"]) {
+    for (const key of ["camera_x","camera_y","camera_z","look_at_x","look_at_y","look_at_z","cube_z","cube_size","mirror_width","mirror_height","film_width","film_height","light_x","light_y","light_z","wavelength_start","wavelength_stop"]) {
       if (scene[key] !== undefined) data[key] = scene[key];
     }
   }
+  data.image_width = fullRenderSpec.image_width;
+  data.image_height = fullRenderSpec.image_height;
+  data.wavelength_count = fullRenderSpec.wavelength_count;
   return data;
 }
 
-function applyScene(next) {
+function applyScene(next, isPreview) {
+  if (!isPreview && next.image_width && next.image_height && next.wavelength_count) {
+    fullRenderSpec = {
+      image_width: next.image_width,
+      image_height: next.image_height,
+      wavelength_count: next.wavelength_count,
+    };
+  }
   scene = next;
   syncedInputValues = {};
   for (const id of ids) {
@@ -443,9 +454,9 @@ function drawOverlay(data) {
   canvas.height = height;
   const ctx = canvas.getContext("2d");
   ctx.clearRect(0, 0, width, height);
-  if (!data || !scene) return;
-  const sx = width / scene.image_width;
-  const sy = height / scene.image_height;
+  if (!data || !data.scene) return;
+  const sx = width / data.scene.image_width;
+  const sy = height / data.scene.image_height;
   const marks = [["cube", "#f0d48a", "方块"], ["mirror", "#f2f4f7", "裸镜"], ["film", "#7eb6e0", "薄膜"]];
   for (const [key, color, label] of marks) {
     const point = data.markers[key];
@@ -459,7 +470,11 @@ function drawOverlay(data) {
     ctx.fillStyle = color;
     ctx.fillText(label, x + 10, y - 6);
   }
-  if (kinForward && scene.camera_mode === "fixed") {
+  if (kinForward && data.scene.camera_mode === "fixed") {
+    const kinW = (kinForward.image_size && kinForward.image_size[0]) || fullRenderSpec.image_width;
+    const kinH = (kinForward.image_size && kinForward.image_size[1]) || fullRenderSpec.image_height;
+    const ksx = width / kinW;
+    const ksy = height / kinH;
     const kStyles = [["direct", "#f0d48a"], ["bare", "#f2f4f7"], ["film", "#7eb6e0"]];
     ctx.save();
     ctx.setLineDash([4, 3]);
@@ -468,8 +483,8 @@ function drawOverlay(data) {
       const p0 = kinForward.start.pixel[key];
       const p1 = kinForward.end.pixel[key];
       if (!p0 || !p1) continue;
-      const x0 = p0[0] * sx, y0 = p0[1] * sy;
-      const x1 = p1[0] * sx, y1 = p1[1] * sy;
+      const x0 = p0[0] * ksx, y0 = p0[1] * ksy;
+      const x1 = p1[0] * ksx, y1 = p1[1] * ksy;
       ctx.strokeStyle = color;
       ctx.beginPath();
       ctx.moveTo(x0, y0);
@@ -601,9 +616,9 @@ function readout(data) {
   }
 }
 
-function showResult(data) {
+function showResult(data, isPreview) {
   latest = data;
-  applyScene(data.scene);
+  applyScene(data.scene, isPreview);
   for (const key of ["composite","direct","bare","film","through"]) {
     document.getElementById(key).src = "data:image/png;base64," + data.images[key];
   }
@@ -632,7 +647,7 @@ async function compute(aim, preview, lockCamera) {
     if (id !== requestId) return;
     if (data.error) throw new Error(data.error);
     probe = null;
-    showResult(data);
+    showResult(data, preview);
     status.textContent = (preview ? "预览已更新，" : "已更新，") + Math.round(data.render_ms) + " ms";
     if (!preview) runKinematicsForward();
   } catch (err) {
@@ -642,11 +657,18 @@ async function compute(aim, preview, lockCamera) {
   }
 }
 
+function escapeHtml(text) {
+  return String(text).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[ch]));
+}
+
 function renderForwardTable(data) {
   kinForward = data;
   const labels = [["direct", "直视 direct"], ["bare", "裸镜 bare"], ["film", "薄膜正面 film"]];
+  const followHint = scene && scene.camera_mode === "follow_mirror"
+    ? "（提示：上方画面当前为跟随模式，下方正/反演仍按固定相机计算）"
+    : "";
   document.getElementById("kin_fwd_meta").textContent =
-    "固定相机瞄准点 look_at = " + fmtPt(data.look_at, 2) + " mm；物体位移 ΔP = " + fmtPt(data.delta_object_mm, 2) + " mm（连续像素坐标）。";
+    "固定相机瞄准点 look_at = " + fmtPt(data.look_at, 2) + " mm；物体位移 ΔP = " + fmtPt(data.delta_object_mm, 2) + " mm（连续像素坐标）。" + followHint;
   const rows = labels.map(([key, label]) => {
     const p0 = data.start.pixel[key];
     const p1 = data.end.pixel[key];
@@ -654,8 +676,8 @@ function renderForwardTable(data) {
     const dv = data.delta_virtual_mm[key];
     const r0 = data.start.visibility_reason && data.start.visibility_reason[key];
     const r1 = data.end.visibility_reason && data.end.visibility_reason[key];
-    const c0 = p0 ? fmtPt(p0, 2) : '<span class="amber">不可见' + (r0 ? "（" + r0 + "）" : "") + "</span>";
-    const c1 = p1 ? fmtPt(p1, 2) : '<span class="amber">不可见' + (r1 ? "（" + r1 + "）" : "") + "</span>";
+    const c0 = p0 ? fmtPt(p0, 2) : '<span class="amber">不可见' + (r0 ? "（" + escapeHtml(r0) + "）" : "") + "</span>";
+    const c1 = p1 ? fmtPt(p1, 2) : '<span class="amber">不可见' + (r1 ? "（" + escapeHtml(r1) + "）" : "") + "</span>";
     const cd = dp ? fmtPt(dp, 2) : '<span class="muted">—</span>';
     return "<tr><td>" + label + "</td><td>" + c0 + "</td><td>" + c1 + "</td><td>" + cd + "</td><td>" + fmtPt(dv, 2) + "</td></tr>";
   });
@@ -820,14 +842,14 @@ document.getElementById("aim").addEventListener("click", () => { clearTimeout(ti
 document.getElementById("kin_forward_btn").addEventListener("click", runKinematicsForward);
 document.getElementById("kin_use_start").addEventListener("click", () => {
   if (!scene) return;
-  document.getElementById("kin_a").value = scene.cube_x;
-  document.getElementById("kin_b").value = scene.cube_y;
+  document.getElementById("kin_a").value = Number(document.getElementById("cube_x").value);
+  document.getElementById("kin_b").value = Number(document.getElementById("cube_y").value);
   runKinematicsForward();
 });
 document.getElementById("kin_use_end").addEventListener("click", () => {
   if (!scene) return;
-  document.getElementById("kin_c").value = scene.cube_x;
-  document.getElementById("kin_d").value = scene.cube_y;
+  document.getElementById("kin_c").value = Number(document.getElementById("cube_x").value);
+  document.getElementById("kin_d").value = Number(document.getElementById("cube_y").value);
   runKinematicsForward();
 });
 document.getElementById("kin_copy_to_inv").addEventListener("click", () => {
@@ -846,10 +868,10 @@ document.getElementById("composite").addEventListener("click", async (event) => 
   if (!scene || !latest) return;
   const image = event.currentTarget;
   const rect = image.getBoundingClientRect();
-  const u = (event.clientX - rect.left) / rect.width * scene.image_width;
-  const v = (event.clientY - rect.top) / rect.height * scene.image_height;
-  const col = Math.min(scene.image_width - 1, Math.max(0, Math.floor(u)));
-  const row = Math.min(scene.image_height - 1, Math.max(0, Math.floor(v)));
+  const u = (event.clientX - rect.left) / rect.width * fullRenderSpec.image_width;
+  const v = (event.clientY - rect.top) / rect.height * fullRenderSpec.image_height;
+  const col = Math.min(fullRenderSpec.image_width - 1, Math.max(0, Math.floor(u)));
+  const row = Math.min(fullRenderSpec.image_height - 1, Math.max(0, Math.floor(v)));
   const body = payload(false, false, false);
   body.col = col;
   body.row = row;
@@ -876,7 +898,7 @@ window.addEventListener("resize", () => { if (latest) drawOverlay(latest); });
 document.getElementById("composite").addEventListener("load", () => { if (latest) drawOverlay(latest); });
 
 fetch("/api/default").then(r => r.json()).then(data => {
-  showResult(data);
+  showResult(data, false);
   document.getElementById("status").textContent = "已更新，" + Math.round(data.render_ms) + " ms";
   runKinematicsForward();
 }).catch(err => { document.getElementById("status").textContent = "无法载入：" + err.message; });
