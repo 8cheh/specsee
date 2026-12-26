@@ -18,6 +18,54 @@ KIND_FILM = 2
 KIND_THROUGH = 3
 KIND_TABLE = 4
 KIND_SKY = 5
+KIND_OTHER = 6
+
+# Ordered optical interaction events packed into 2-bit slots on each ray.
+EV_MIRROR = 1
+EV_FILM_REFLECT = 2
+EV_FILM_TRANSMIT = 3
+
+
+@njit(cache=True)
+def _append_event(seq, seq_len, event):
+    if seq_len >= 30:
+        return seq, seq_len
+    return (seq << 2) | event, seq_len + 1
+
+
+@njit(cache=True)
+def classify_cube_path(path_seq, path_len):
+    """Classify a camera-to-cube ray from its ordered interaction sequence.
+
+    - empty sequence -> KIND_DIRECT
+    - mirror reflection(s) only -> KIND_BARE
+    - film reflection(s) only (front or back surface) -> KIND_FILM
+    - mirror reflection(s) combined with film transmission(s) and no film
+      reflection -> KIND_THROUGH
+    - any other combination (e.g. film reflection followed by mirror, or
+      direct transmission through the film without mirror) -> KIND_OTHER
+    """
+    if path_len == 0:
+        return KIND_DIRECT
+    saw_mirror = False
+    saw_film_reflect = False
+    saw_film_transmit = False
+    for i in range(path_len):
+        shift = (path_len - 1 - i) * 2
+        ev = (path_seq >> shift) & 3
+        if ev == EV_MIRROR:
+            saw_mirror = True
+        elif ev == EV_FILM_REFLECT:
+            saw_film_reflect = True
+        elif ev == EV_FILM_TRANSMIT:
+            saw_film_transmit = True
+    if saw_mirror and (not saw_film_reflect) and (not saw_film_transmit):
+        return KIND_BARE
+    if saw_film_reflect and (not saw_mirror) and (not saw_film_transmit):
+        return KIND_FILM
+    if saw_mirror and saw_film_transmit and (not saw_film_reflect):
+        return KIND_THROUGH
+    return KIND_OTHER
 
 
 @njit(cache=True)
@@ -294,8 +342,10 @@ def trace_wavelength(
     stack_len = np.empty(STACK)
     stack_cross = np.empty(STACK)
     stack_inside = np.empty(STACK, dtype=np.uint8)
-    stack_mirror = np.empty(STACK, dtype=np.uint8)
-    stack_film = np.empty(STACK, dtype=np.uint8)
+    stack_seq = np.empty(STACK, dtype=np.int64)
+    stack_seq_len = np.empty(STACK, dtype=np.int8)
+    stack_enter_face = np.empty(STACK, dtype=np.int8)
+    stack_slab_reflected = np.empty(STACK, dtype=np.uint8)
     stack_depth = np.empty(STACK, dtype=np.int16)
 
     mx, my, mz = mirror[0], mirror[1], mirror[2]
@@ -316,8 +366,10 @@ def trace_wavelength(
         stack_len[0] = 0.0
         stack_cross[0] = 0.0
         stack_inside[0] = 0
-        stack_mirror[0] = 0
-        stack_film[0] = 0
+        stack_seq[0] = 0
+        stack_seq_len[0] = 0
+        stack_enter_face[0] = -1
+        stack_slab_reflected[0] = 0
         stack_depth[0] = 0
         top = 1
 
@@ -333,8 +385,10 @@ def trace_wavelength(
             length = stack_len[top]
             crossings = stack_cross[top]
             inside = stack_inside[top] == 1
-            saw_mirror = stack_mirror[top] == 1
-            saw_film = stack_film[top] == 1
+            seq = stack_seq[top]
+            seq_len = stack_seq_len[top]
+            enter_face = stack_enter_face[top]
+            slab_reflected = stack_slab_reflected[top] == 1
             depth = stack_depth[top]
             if weight < throughput_min or depth > max_depth:
                 continue
@@ -383,14 +437,10 @@ def trace_wavelength(
                     continue
                 if which == 2:
                     shade = lambert_shade(hx, hy, hz, cnx, cny, cnz, lx, ly, lz, geom, cube, n_film, alpha_per_mm)
-                    if saw_mirror and saw_film:
-                        kind = KIND_THROUGH
-                    elif saw_mirror:
-                        kind = KIND_BARE
-                    elif saw_film:
-                        kind = KIND_FILM
+                    if inside:
+                        kind = KIND_OTHER
                     else:
-                        kind = KIND_DIRECT
+                        kind = classify_cube_path(seq, seq_len)
                     nx, ny, nz = cnx, cny, cnz
                 else:
                     shade = lambert_shade(hx, hy, hz, 0.0, 0.0, 1.0, lx, ly, lz, geom, cube, n_film, alpha_per_mm)
@@ -413,6 +463,7 @@ def trace_wavelength(
                 reflectance = fresnel_conductor(cos_i, al_n, al_k)
                 rx, ry, rz = reflect(dx, dy, dz, mnx, mny, mnz)
                 if top < STACK:
+                    next_seq, next_len = _append_event(seq, seq_len, EV_MIRROR)
                     stack_ox[top] = hx + rx * EPS
                     stack_oy[top] = hy + ry * EPS
                     stack_oz[top] = hz + rz * EPS
@@ -423,8 +474,10 @@ def trace_wavelength(
                     stack_len[top] = length
                     stack_cross[top] = crossings
                     stack_inside[top] = 1 if inside else 0
-                    stack_mirror[top] = 1
-                    stack_film[top] = 1 if saw_film else 0
+                    stack_seq[top] = next_seq
+                    stack_seq_len[top] = next_len
+                    stack_enter_face[top] = enter_face
+                    stack_slab_reflected[top] = 1 if slab_reflected else 0
                     stack_depth[top] = depth + 1
                     top += 1
                 continue
@@ -444,6 +497,14 @@ def trace_wavelength(
             reflectance = 1.0 if tir else fresnel_dielectric(n1, n2, cos_i, cos_t)
             rx, ry, rz = reflect(dx, dy, dz, nx, ny, nz)
             if top < STACK:
+                if inside:
+                    refl_seq, refl_len = seq, seq_len
+                    refl_enter = enter_face
+                    refl_internal = 1
+                else:
+                    refl_seq, refl_len = _append_event(seq, seq_len, EV_FILM_REFLECT)
+                    refl_enter = -1
+                    refl_internal = 0
                 stack_ox[top] = hx + rx * EPS
                 stack_oy[top] = hy + ry * EPS
                 stack_oz[top] = hz + rz * EPS
@@ -454,14 +515,32 @@ def trace_wavelength(
                 stack_len[top] = length
                 stack_cross[top] = crossings
                 stack_inside[top] = 1 if inside else 0
-                stack_mirror[top] = 1 if saw_mirror else 0
-                stack_film[top] = 1
+                stack_seq[top] = refl_seq
+                stack_seq_len[top] = refl_len
+                stack_enter_face[top] = refl_enter
+                stack_slab_reflected[top] = refl_internal
                 stack_depth[top] = depth + 1
                 top += 1
             if (not tir) and reflectance < 0.999 and top < STACK:
                 # Radiance scales by (n_i / n_t)^2. A parallel slab enters and leaves, so the factors cancel.
                 radiance_scale = (n1 / n2) * (n1 / n2)
                 next_cross = crossings + (1.0 if inside else 0.0)
+                if inside:
+                    if face == enter_face:
+                        ev = EV_FILM_REFLECT
+                    elif enter_face <= 1 and face <= 1:
+                        ev = EV_FILM_TRANSMIT
+                    elif slab_reflected:
+                        ev = EV_FILM_REFLECT
+                    else:
+                        ev = EV_FILM_TRANSMIT
+                    tr_seq, tr_len = _append_event(seq, seq_len, ev)
+                    tr_enter = -1
+                    tr_internal = 0
+                else:
+                    tr_seq, tr_len = seq, seq_len
+                    tr_enter = face
+                    tr_internal = 0
                 stack_ox[top] = hx + tx * EPS
                 stack_oy[top] = hy + ty * EPS
                 stack_oz[top] = hz + tz * EPS
@@ -472,8 +551,10 @@ def trace_wavelength(
                 stack_len[top] = length
                 stack_cross[top] = next_cross
                 stack_inside[top] = 0 if inside else 1
-                stack_mirror[top] = 1 if saw_mirror else 0
-                stack_film[top] = 1
+                stack_seq[top] = tr_seq
+                stack_seq_len[top] = tr_len
+                stack_enter_face[top] = tr_enter
+                stack_slab_reflected[top] = tr_internal
                 stack_depth[top] = depth + 1
                 top += 1
 
