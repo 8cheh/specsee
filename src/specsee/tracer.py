@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 import time
+import warnings
 
 import numpy as np
 
@@ -24,6 +25,8 @@ from specsee.materials import (
     aluminum_nk,
     aluminum_r,
     b3_bulk_transmission,
+    b3_range_status,
+    b3_transmission_report,
     cie_xyz_bar,
     cube_paint,
     d65,
@@ -32,6 +35,7 @@ from specsee.materials import (
 )
 
 EPS = 1e-4
+GEOM_EPS = 1e-9
 KIND_NAME = {
     0: "direct",
     1: "bare",
@@ -39,6 +43,7 @@ KIND_NAME = {
     3: "through",
     4: "table",
     5: "sky",
+    6: "other",
 }
 
 
@@ -47,6 +52,10 @@ class Scene:
     camera_x: float = 0.0
     camera_y: float = 600.0
     camera_z: float = 450.0
+    camera_mode: str = "fixed"  # fixed | follow_mirror
+    look_at_x: float = 0.0
+    look_at_y: float = -180.0
+    look_at_z: float = 125.0
     cube_x: float = 0.0
     cube_y: float = 180.0
     cube_z: float = 125.0
@@ -77,6 +86,14 @@ class Scene:
 
     def camera(self) -> np.ndarray:
         return np.array([self.camera_x, self.camera_y, self.camera_z], dtype=float)
+
+    def fixed_look_at(self) -> np.ndarray:
+        return np.array([self.look_at_x, self.look_at_y, self.look_at_z], dtype=float)
+
+    def camera_look_at(self) -> np.ndarray:
+        if self.camera_mode == "follow_mirror":
+            return np.array([self.cube_x, -self.cube_y, self.cube_z], dtype=float)
+        return self.fixed_look_at()
 
     def cube(self) -> np.ndarray:
         return np.array([self.cube_x, self.cube_y, self.cube_z], dtype=float)
@@ -183,16 +200,41 @@ def _refract(direction, normal, n1, n2):
     return unit(transmitted), tir, cos_i, cos_t
 
 
-def camera_rays(scene: Scene):
+def camera_basis(scene: Scene, look_at=None) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Orthonormal camera frame shared by the raster tracer and kinematics."""
     camera = scene.camera()
-    # The camera stays aimed at the cube's mirror image. Turning the film
-    # then moves only the film image.
-    target = np.array([scene.cube_x, -scene.cube_y, scene.cube_z])
+    target = scene.camera_look_at() if look_at is None else np.asarray(look_at, dtype=float)
     forward = unit(target - camera)
     world_up = np.array([0.0, 0.0, 1.0])
     right = np.cross(forward, world_up)
     right /= np.linalg.norm(right)
     up = np.cross(right, forward)
+    return camera, forward, right, up
+
+
+def project_point(point, scene: Scene, basis) -> np.ndarray | None:
+    """Project a 3D point into continuous pixel coordinates (u, v) in [0, W] x [0, H].
+
+    Origin is the top-left corner of pixel (0, 0); raster pixel index (col, row)
+    is sampled at its centre (col + 0.5, row + 0.5).
+    """
+    camera, forward, right, up = basis
+    direction = np.asarray(point, dtype=float) - camera
+    depth = float(np.dot(direction, forward))
+    if depth <= GEOM_EPS:
+        return None
+    half_h = np.tan(np.radians(scene.fov_deg) * 0.5)
+    half_w = half_h * scene.image_width / scene.image_height
+    x = float(np.dot(direction, right) / depth)
+    y = float(np.dot(direction, up) / depth)
+    col = (x / half_w * 0.5 + 0.5) * scene.image_width
+    row = (0.5 - y / half_h * 0.5) * scene.image_height
+    return np.array([col, row], dtype=float)
+
+
+def camera_rays(scene: Scene, look_at=None):
+    """Primary camera rays sampled at pixel centres (col + 0.5, row + 0.5)."""
+    camera, forward, right, up = camera_basis(scene, look_at=look_at)
     width, height = scene.image_width, scene.image_height
     aspect = width / height
     half_h = np.tan(np.radians(scene.fov_deg) * 0.5)
@@ -265,14 +307,22 @@ def render(scene: Scene) -> dict:
     started = time.perf_counter()
     wavelengths = np.linspace(scene.wavelength_start, scene.wavelength_stop, scene.wavelength_count)
     images = {key: np.zeros((scene.image_height, scene.image_width, 3)) for key in
-              ("composite", "direct", "bare", "film", "through")}
-    spectra = {key: np.zeros_like(wavelengths) for key in ("bare", "film", "through", "direct")}
+              ("composite", "direct", "bare", "film", "film_front", "film_back", "through")}
+    spectra = {key: np.zeros_like(wavelengths) for key in ("bare", "film", "through", "direct", "other")}
     delta = float(wavelengths[1] - wavelengths[0]) if len(wavelengths) > 1 else 1.0
     paint = cube_paint(wavelengths)
     illuminant = d65(wavelengths)
     bars = cie_xyz_bar(wavelengths)
     white_y = float(np.sum(illuminant * bars[:, 1]) * delta)
     scale = scene.exposure / max(white_y, 1e-6)
+
+    b3_data = None
+    if scene.film_preset == "b3":
+        b3_report = b3_transmission_report()
+        b3_status = b3_range_status(scene.wavelength_start, scene.wavelength_stop)
+        b3_data = {**b3_report, **b3_status}
+        if b3_data["exceeds_reliable_range"]:
+            warnings.warn(b3_data["range_note"], UserWarning, stacklevel=2)
 
     origin, direction, camera, forward, right, up = camera_rays(scene)
     geom, cube_box, mirror = _scene_buffers(scene)
@@ -304,6 +354,20 @@ def render(scene: Scene) -> dict:
             rgb = (spectral[:, None] * xyz_weight[None, :]) @ XYZ_TO_SRGB.T
             np.add.at(images[key], (rows[mask], cols[mask]), rgb)
             np.add.at(images["composite"], (rows[mask], cols[mask]), rgb)
+            if kind_id == 2:
+                front_sub = crossings[mask] == 0.0
+                if front_sub.any():
+                    np.add.at(images["film_front"], (rows[mask][front_sub], cols[mask][front_sub]), rgb[front_sub])
+                back_sub = ~front_sub
+                if back_sub.any():
+                    np.add.at(images["film_back"], (rows[mask][back_sub], cols[mask][back_sub]), rgb[back_sub])
+
+        other = kinds == 6
+        if other.any():
+            spectral = weights[other] * transmission[other] * shades[other] * paint[index] * lamp
+            spectra["other"][index] += float(spectral.sum())
+            rgb = (spectral[:, None] * xyz_weight[None, :]) @ XYZ_TO_SRGB.T
+            np.add.at(images["composite"], (rows[other], cols[other]), rgb)
 
         table = kinds == 4
         if table.any():
@@ -335,6 +399,16 @@ def render(scene: Scene) -> dict:
     energy = {key: float(spectra[key].sum()) for key in spectra}
     markers = image_markers(scene, camera, forward, right, up)
     n550, k550 = aluminum_nk(550.0)
+    material_info = {
+        "n_450": float(pmma_n(450.0)),
+        "n_650": float(pmma_n(650.0)),
+        "mirror_r_550": float(aluminum_r(550.0)),
+        "mirror_n_550": float(n550),
+        "mirror_k_550": float(k550),
+        "film_r_normal": float(((1.0 - float(pmma_n(550.0))) / (1.0 + float(pmma_n(550.0)))) ** 2),
+    }
+    if b3_data is not None:
+        material_info["b3_data"] = b3_data
     return {
         "wavelength_nm": wavelengths.tolist(),
         "spectrum": {key: value.tolist() for key, value in spectra.items()},
@@ -343,21 +417,14 @@ def render(scene: Scene) -> dict:
         "markers": markers,
         "layout": layout_drawing(scene),
         "rays": chief_rays(scene),
-        "material": {
-            "n_450": float(pmma_n(450.0)),
-            "n_650": float(pmma_n(650.0)),
-            "mirror_r_550": float(aluminum_r(550.0)),
-            "mirror_n_550": float(n550),
-            "mirror_k_550": float(k550),
-            "film_r_normal": float(((1.0 - float(pmma_n(550.0))) / (1.0 + float(pmma_n(550.0)))) ** 2),
-        },
+        "material": material_info,
         "scene": asdict(scene),
         "render_ms": (time.perf_counter() - started) * 1000.0,
     }
 
 
 def probe_pixel(scene: Scene, col: int, row: int) -> dict:
-    """Spectrum of one camera pixel, split by path."""
+    """Spectrum of one camera pixel index (col, row), sampled at centre (col + 0.5, row + 0.5)."""
     col = int(np.clip(col, 0, scene.image_width - 1))
     row = int(np.clip(row, 0, scene.image_height - 1))
     wavelengths = np.linspace(scene.wavelength_start, scene.wavelength_stop, scene.wavelength_count)
@@ -367,7 +434,7 @@ def probe_pixel(scene: Scene, col: int, row: int) -> dict:
     light = scene.light()
     paint = cube_paint(wavelengths)
     illuminant = d65(wavelengths)
-    spectra = {key: [] for key in ("direct", "bare", "film", "through", "table")}
+    spectra = {key: [] for key in ("direct", "bare", "film", "through", "other", "table")}
     one_o = origin[pixel:pixel + 1]
     one_d = direction[pixel:pixel + 1]
     for index, wavelength in enumerate(wavelengths):
@@ -381,7 +448,7 @@ def probe_pixel(scene: Scene, col: int, row: int) -> dict:
         )
         transmission = spectral_transmission(scene, float(wavelength), lengths, crossings) if pixels.size else np.zeros(0)
         lamp = float(illuminant[index])
-        for kind_id, key in ((0, "direct"), (1, "bare"), (2, "film"), (3, "through")):
+        for kind_id, key in ((0, "direct"), (1, "bare"), (2, "film"), (3, "through"), (6, "other")):
             mask = kinds == kind_id
             value = float(np.sum(weights[mask] * transmission[mask] * shades[mask] * paint[index] * lamp)) if mask.any() else 0.0
             spectra[key].append(value)
@@ -391,30 +458,69 @@ def probe_pixel(scene: Scene, col: int, row: int) -> dict:
             spectra["table"].append(float(np.sum(weights[table] * transmission[table] * shades[table] * lamp * albedo)))
         else:
             spectra["table"].append(0.0)
-    return {"col": col, "row": row, "wavelength_nm": wavelengths.tolist(), "spectrum": spectra}
+    return {
+        "col": col,
+        "row": row,
+        "pixel_center": [col + 0.5, row + 0.5],
+        "wavelength_nm": wavelengths.tolist(),
+        "spectrum": spectra,
+    }
 
 
 def _project(point, camera, forward, right, up, scene: Scene):
-    direction = unit(point - camera)
-    if np.dot(direction, forward) <= 0.05:
+    pixel = project_point(point, scene, (camera, forward, right, up))
+    return None if pixel is None else pixel.tolist()
+
+
+def _ray_plane_hit(origin, direction, plane_point, normal) -> float | None:
+    denom = float(np.dot(direction, normal))
+    if abs(denom) < GEOM_EPS:
         return None
-    half_h = np.tan(np.radians(scene.fov_deg) * 0.5)
-    half_w = half_h * scene.image_width / scene.image_height
-    x = np.dot(direction, right) / np.dot(direction, forward)
-    y = np.dot(direction, up) / np.dot(direction, forward)
-    col = (x / half_w * 0.5 + 0.5) * scene.image_width
-    row = (0.5 - y / half_h * 0.5) * scene.image_height
-    return [float(col), float(row)]
+    t = float(np.dot(plane_point - origin, normal) / denom)
+    if t <= GEOM_EPS:
+        return None
+    return t
+
+
+def _inside_mirror_aperture(hit, scene: Scene) -> bool:
+    return abs(float(hit[0])) <= 0.5 * scene.mirror_width and 0.0 <= float(hit[2]) <= scene.mirror_height
+
+
+def _inside_film_aperture(hit, scene: Scene) -> bool:
+    _, axis_u, axis_v, front, _ = film_basis(scene)
+    local = hit - front
+    return abs(float(np.dot(local, axis_u))) <= 0.5 * scene.film_width and abs(float(np.dot(local, axis_v))) <= 0.5 * scene.film_height
 
 
 def image_markers(scene: Scene, camera, forward, right, up) -> dict:
+    basis = (camera, forward, right, up)
     cube = scene.cube()
     mirror_virtual = np.array([cube[0], -cube[1], cube[2]])
     normal, _, _, front, _ = film_basis(scene)
     film_virtual = cube - 2.0 * np.dot(cube - front, normal) * normal
-    mirror_px = _project(mirror_virtual, camera, forward, right, up, scene)
-    film_px = _project(film_virtual, camera, forward, right, up, scene)
-    cube_px = _project(cube, camera, forward, right, up, scene)
+
+    cube_px = _project(cube, camera, forward, right, up, scene) if cube[1] > 0.0 else None
+
+    mirror_px = None
+    if cube[1] > 0.0 and camera[1] > 0.0:
+        vec = mirror_virtual - camera
+        dist = float(np.linalg.norm(vec))
+        if dist > GEOM_EPS:
+            d = vec / dist
+            t_m = _ray_plane_hit(camera, d, np.zeros(3), np.array([0.0, 1.0, 0.0]))
+            if t_m is not None and t_m < dist and _inside_mirror_aperture(camera + t_m * d, scene):
+                mirror_px = _project(mirror_virtual, camera, forward, right, up, scene)
+
+    film_px = None
+    if cube[1] > 0.0 and float(np.dot(cube - front, normal)) * float(np.dot(camera - front, normal)) > 0.0:
+        vec = film_virtual - camera
+        dist = float(np.linalg.norm(vec))
+        if dist > GEOM_EPS:
+            d = vec / dist
+            t_f = _ray_plane_hit(camera, d, front, normal)
+            if t_f is not None and t_f < dist and _inside_film_aperture(camera + t_f * d, scene):
+                film_px = _project(film_virtual, camera, forward, right, up, scene)
+
     separation = None
     if mirror_px and film_px:
         separation = float(np.hypot(mirror_px[0] - film_px[0], mirror_px[1] - film_px[1]))
@@ -424,6 +530,10 @@ def image_markers(scene: Scene, camera, forward, right, up) -> dict:
         "cube": cube_px,
         "separation_px": separation,
         "cube_angular_px": _cube_pixels(scene, camera, forward),
+        "pixel_coord": "continuous",
+        "pixel_center_offset": 0.5,
+        "camera_mode": scene.camera_mode,
+        "look_at": scene.camera_look_at().tolist(),
     }
 
 
@@ -559,7 +669,10 @@ def default_scene() -> Scene:
 __all__ = [
     "Scene",
     "aim_film",
+    "camera_basis",
+    "camera_rays",
     "default_scene",
+    "project_point",
     "render",
     "probe_pixel",
     "srgb_u8",

@@ -10,17 +10,21 @@
   body { margin: 0; font: 14px/1.45 "Segoe UI", "Microsoft YaHei", sans-serif; background: #101318; color: #e7ebf0; }
   header { padding: 16px 20px 6px; display: flex; justify-content: space-between; gap: 16px; align-items: end; }
   h1 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: 0.02em; }
-  header p { margin: 4px 0 0; color: #aeb6c2; max-width: 760px; }
+  h2 { margin: 0 0 8px; font-size: 16px; font-weight: 600; color: #e7ebf0; }
+  h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; color: #c5ced8; }
+  header p { margin: 4px 0 0; color: #aeb6c2; max-width: 780px; }
   #status { color: #9ec0de; min-width: 180px; text-align: right; }
-  main { display: grid; grid-template-columns: 292px 1fr; gap: 14px; padding: 10px 20px 22px; }
+  main { display: grid; grid-template-columns: 300px 1fr; gap: 14px; padding: 10px 20px 22px; }
   aside { background: #1a2028; border-radius: 12px; padding: 12px 14px 16px; }
   label { display: grid; grid-template-columns: 1fr auto; gap: 6px; margin: 9px 0 2px; color: #c5ced8; }
   input[type=range] { width: 100%; }
-  select, button { width: 100%; margin-top: 8px; padding: 8px; border: 0; border-radius: 7px; background: #2b3340; color: #e7ebf0; }
+  input[type=number] { width: 100%; padding: 6px 8px; border: 1px solid #354050; border-radius: 6px; background: #12171e; color: #e7ebf0; font: inherit; }
+  select, button { width: 100%; margin-top: 8px; padding: 8px; border: 0; border-radius: 7px; background: #2b3340; color: #e7ebf0; font: inherit; }
   button { background: #3d6d99; cursor: pointer; }
+  button.secondary { background: #2d3847; }
   button:disabled { opacity: 0.6; }
   .views { display: grid; gap: 12px; }
-  .panel { background: #1a2028; border-radius: 12px; padding: 10px; }
+  .panel { background: #1a2028; border-radius: 12px; padding: 12px; }
   .paths { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
   figure { margin: 0; }
   figcaption { color: #c5ced8; margin-bottom: 6px; }
@@ -31,10 +35,31 @@
   .bottom { display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 10px; }
   canvas { width: 100%; background: #0b0d11; border-radius: 8px; display: block; }
   #view3d { cursor: grab; height: 280px; }
-  #readout { color: #d5dde6; white-space: pre-line; margin-top: 10px; }
+  #readout { color: #d5dde6; white-space: pre-line; margin-top: 10px; font-size: 13px; }
   .hint { color: #8f9aab; font-size: 12px; margin-top: 8px; }
-  @media (max-width: 1100px) {
-    main, .bottom, .paths { grid-template-columns: 1fr; }
+  .warn-box { margin-top: 8px; padding: 8px 10px; border-radius: 7px; background: rgba(224,161,90,0.14); border: 1px solid rgba(224,161,90,0.4); color: #f0c98d; font-size: 12px; white-space: pre-line; display: none; }
+  .kin-grid { display: grid; grid-template-columns: 1fr 1.15fr; gap: 12px; margin-top: 8px; }
+  .kin-card { background: #131820; border: 1px solid #28313f; border-radius: 10px; padding: 12px; }
+  .kin-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; align-items: end; }
+  .kin-row-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: end; }
+  .kin-row-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: end; }
+  .kin-field { display: grid; gap: 4px; font-size: 12px; color: #aeb6c2; }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .btn-row button { width: auto; flex: 1 1 auto; margin-top: 0; padding: 7px 10px; font-size: 13px; }
+  table.kin-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 12.5px; }
+  table.kin-table th, table.kin-table td { padding: 6px 6px; border-bottom: 1px solid #26303d; text-align: left; }
+  table.kin-table th { color: #9ec0de; font-weight: 600; }
+  .inv-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; }
+  .inv-table th, .inv-table td { padding: 4px; text-align: left; }
+  .inv-table th { color: #aeb6c2; font-weight: 600; }
+  .inv-table input[type=number] { padding: 4px 6px; font-size: 12.5px; }
+  .kin-out { margin-top: 10px; padding: 9px 10px; border-radius: 8px; background: #0e1218; border: 1px solid #28313f; white-space: pre-line; font-size: 12.5px; color: #d5dde6; }
+  .kin-out.ok { border-color: rgba(114, 196, 146, 0.45); background: rgba(114, 196, 146, 0.08); }
+  .kin-out.err { border-color: rgba(224, 114, 102, 0.55); background: rgba(224, 114, 102, 0.10); color: #f3b5ae; }
+  .muted { color: #8f9aab; }
+  .amber { color: #e8b86d; }
+  @media (max-width: 1200px) {
+    main, .bottom, .paths, .kin-grid { grid-template-columns: 1fr; }
     header { display: block; }
     #status { text-align: left; margin-top: 8px; }
   }
@@ -44,12 +69,18 @@
 <header>
   <div>
     <h1>SpecSee</h1>
-    <p>竖直铝镜前放一块离开镜面并倾斜的高分子板。同一个方块可以沿裸镜和薄膜两个方向进入相机。拖动滑条先出预览，松开后按完整光谱重算。点相机画面可看该像素的光谱。</p>
+    <p>竖直铝镜前放一块离开镜面并倾斜的高分子板。默认使用固定相机（与像移推导一致），同一个方块可沿裸镜和薄膜两个方向进入相机。拖动滑条先出预览，松开后按完整光谱重算；点相机画面可看该像素的光谱。</p>
   </div>
   <div id="status">准备中</div>
 </header>
 <main>
   <aside>
+    <label>相机模式</label>
+    <select id="camera_mode">
+      <option value="fixed">固定相机（与像移推导一致）</option>
+      <option value="follow_mirror">跟随裸镜虚像（仅观察模式）</option>
+    </select>
+    <button id="lock_camera" class="secondary" type="button">固定相机瞄准当前裸镜像</button>
     <label>薄膜左右位置 x <span id="film_x_v"></span></label>
     <input id="film_x" type="range" min="-120" max="120" step="1" value="-55">
     <label>薄膜离镜距离 <span id="film_y_v"></span></label>
@@ -78,13 +109,14 @@
     </select>
     <button id="aim" type="button">让薄膜对准方块</button>
     <button id="render" type="button">完整重算</button>
+    <div id="b3_warning" class="warn-box"></div>
     <div id="readout"></div>
-    <div class="hint">三维视图可拖动旋转。白线是裸镜光路，蓝线是薄膜反射，橙线是薄膜挡住镜面光路后的透射再反射。</div>
+    <div class="hint">三维视图可拖动旋转。白线是裸镜光路，蓝线是薄膜反射，橙线是薄膜挡住镜面光路后的透射再反射。像素坐标采用连续坐标 (u, v)，第 i 号光栅像素中心位于 i + 0.5。</div>
   </aside>
   <section class="views">
     <div class="panel">
       <figure>
-        <figcaption>相机画面。亮度按物理相对强度显示，薄膜像因此比裸镜像暗。</figcaption>
+        <figcaption>相机画面。亮度按物理相对强度显示，薄膜像因此比裸镜像暗。虚线箭头显示下方正演像移轨迹。</figcaption>
         <div class="stage">
           <img id="composite" alt="相机画面">
           <canvas id="overlay"></canvas>
@@ -103,7 +135,86 @@
       <figure class="panel"><figcaption>侧视：横轴离镜距离 y，纵轴高度 z</figcaption><canvas id="side" width="520" height="280"></canvas></figure>
     </div>
     <div class="panel">
-      <figure><figcaption>各条光路的光谱能量。点相机画面后，细线是该像素。</figcaption><canvas id="spectrum" width="1100" height="250"></canvas></figure>
+      <figure><figcaption>各条光路的光谱能量。点相机画面后，虚线是该像素的分路光谱。</figcaption><canvas id="spectrum" width="1100" height="250"></canvas></figure>
+    </div>
+    <div class="panel">
+      <h2>像移正演与反演（固定相机）</h2>
+      <div class="hint" style="margin-top:0">与 docs/image_motion.pdf 一致：采用固定相机、点物体（方块中心）与薄膜正面反射模型，严格检查镜面与薄膜有限孔径及三像一致性。渲染画面中的有限体积方块与薄膜背面虚像可通过右侧按钮自动提取并标出裁切状态。</div>
+      <div class="kin-grid">
+        <div class="kin-card">
+          <h3>正演：物体从 (a, b) 移到 (c, d)</h3>
+          <div class="kin-row">
+            <div class="kin-field"><span>起点 a (x, mm)</span><input id="kin_a" type="number" step="1" value="0"></div>
+            <div class="kin-field"><span>起点 b (y, mm)</span><input id="kin_b" type="number" step="1" value="180"></div>
+            <div class="kin-field"><span>终点 c (x, mm)</span><input id="kin_c" type="number" step="1" value="30"></div>
+            <div class="kin-field"><span>终点 d (y, mm)</span><input id="kin_d" type="number" step="1" value="150"></div>
+          </div>
+          <div class="btn-row">
+            <button id="kin_forward_btn" type="button">计算正演像移</button>
+            <button id="kin_use_start" class="secondary" type="button">当前方块→起点</button>
+            <button id="kin_use_end" class="secondary" type="button">当前方块→终点</button>
+            <button id="kin_copy_to_inv" class="secondary" type="button">结果填入反演</button>
+          </div>
+          <div id="kin_fwd_meta" class="hint"></div>
+          <table class="kin-table">
+            <thead>
+              <tr><th>像类别</th><th>起点像素 (u, v)</th><th>终点像素 (u, v)</th><th>像素位移 (Δu, Δv)</th><th>虚像位移 (mm)</th></tr>
+            </thead>
+            <tbody id="kin_fwd_tbody">
+              <tr><td colspan="5" class="muted">等待计算</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="kin-card">
+          <h3>反演：由合法像素反推物体位置与位移</h3>
+          <div class="kin-row-3">
+            <div class="kin-field">
+              <span>输入坐标约定</span>
+              <select id="inv_pixel_coord" style="margin-top:0;padding:6px 8px">
+                <option value="continuous">连续坐标 (u, v)</option>
+                <option value="index">整数像素编号 (col, row)</option>
+              </select>
+            </div>
+            <div class="kin-field"><span>间隙容差 (mm)</span><input id="inv_gap_tol" type="number" step="0.1" min="0.01" value="1.0"></div>
+            <div class="kin-field"><span>已知高度 z（单像时用）</span><input id="inv_z" type="number" step="1" value="125"></div>
+          </div>
+          <table class="inv-table">
+            <thead>
+              <tr><th>像类别</th><th>起点 u/col</th><th>起点 v/row</th><th>终点 u/col</th><th>终点 v/row</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>直视 direct</td>
+                <td><input id="inv_s_direct_u" type="number" step="any" placeholder="留空不用"></td>
+                <td><input id="inv_s_direct_v" type="number" step="any" placeholder="留空不用"></td>
+                <td><input id="inv_e_direct_u" type="number" step="any" placeholder="留空不用"></td>
+                <td><input id="inv_e_direct_v" type="number" step="any" placeholder="留空不用"></td>
+              </tr>
+              <tr>
+                <td>裸镜 bare</td>
+                <td><input id="inv_s_bare_u" type="number" step="any" placeholder="留空不用"></td>
+                <td><input id="inv_s_bare_v" type="number" step="any" placeholder="留空不用"></td>
+                <td><input id="inv_e_bare_u" type="number" step="any" placeholder="留空不用"></td>
+                <td><input id="inv_e_bare_v" type="number" step="any" placeholder="留空不用"></td>
+              </tr>
+              <tr>
+                <td>薄膜 film</td>
+                <td><input id="inv_s_film_u" type="number" step="any" placeholder="留空不用"></td>
+                <td><input id="inv_s_film_v" type="number" step="any" placeholder="留空不用"></td>
+                <td><input id="inv_e_film_u" type="number" step="any" placeholder="留空不用"></td>
+                <td><input id="inv_e_film_v" type="number" step="any" placeholder="留空不用"></td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="btn-row">
+            <button id="kin_inverse_btn" type="button">从像反推物体运动</button>
+            <button id="kin_extract_start" class="secondary" type="button">从当前渲染提取→起点</button>
+            <button id="kin_extract_end" class="secondary" type="button">从当前渲染提取→终点</button>
+          </div>
+          <div id="kin_inv_out" class="kin-out muted">输入起点与终点像像素后点击“从像反推物体运动”（可先点击左侧“结果填入反演”）。</div>
+        </div>
+      </div>
     </div>
   </section>
 </main>
@@ -113,6 +224,8 @@ const units = {film_x:" mm", film_y:" mm", film_z:" mm", film_yaw_deg:"°", film
 let scene = null;
 let latest = null;
 let probe = null;
+let kinForward = null;
+let syncedInputValues = {};
 let timer = 0;
 let requestId = 0;
 let yaw3 = 0.7;
@@ -125,12 +238,25 @@ function showValues() {
   }
 }
 
-function payload(aim, preview) {
-  const data = {aim_film: !!aim, preview: !!preview, film_preset: document.getElementById("film_preset").value};
-  for (const id of ids) data[id] = Number(document.getElementById(id).value);
+function payload(aim, preview, lockCamera) {
+  const data = {
+    aim_film: !!aim,
+    preview: !!preview,
+    lock_look_at_mirror: !!lockCamera,
+    film_preset: document.getElementById("film_preset").value,
+    camera_mode: document.getElementById("camera_mode").value,
+  };
+  for (const id of ids) {
+    const el = document.getElementById(id);
+    if (scene && scene[id] !== undefined && el.value === syncedInputValues[id]) {
+      data[id] = scene[id];
+    } else {
+      data[id] = Number(el.value);
+    }
+  }
   if (scene) {
-    for (const key of ["camera_x","camera_y","camera_z","cube_z","cube_size","mirror_width","mirror_height","film_width","film_height","light_x","light_y","light_z","image_width","image_height","wavelength_count"]) {
-      data[key] = scene[key];
+    for (const key of ["camera_x","camera_y","camera_z","look_at_x","look_at_y","look_at_z","cube_z","cube_size","mirror_width","mirror_height","film_width","film_height","light_x","light_y","light_z","image_width","image_height","wavelength_start","wavelength_stop","wavelength_count"]) {
+      if (scene[key] !== undefined) data[key] = scene[key];
     }
   }
   return data;
@@ -138,8 +264,17 @@ function payload(aim, preview) {
 
 function applyScene(next) {
   scene = next;
-  for (const id of ids) document.getElementById(id).value = next[id];
+  syncedInputValues = {};
+  for (const id of ids) {
+    const el = document.getElementById(id);
+    el.value = next[id];
+    syncedInputValues[id] = el.value;
+  }
   document.getElementById("film_preset").value = next.film_preset;
+  if (next.camera_mode) document.getElementById("camera_mode").value = next.camera_mode;
+  if (next.cube_z !== undefined && !document.getElementById("inv_z").dataset.touched) {
+    document.getElementById("inv_z").value = next.cube_z;
+  }
   showValues();
 }
 
@@ -324,9 +459,32 @@ function drawOverlay(data) {
     ctx.fillStyle = color;
     ctx.fillText(label, x + 10, y - 6);
   }
+  if (kinForward && scene.camera_mode === "fixed") {
+    const kStyles = [["direct", "#f0d48a"], ["bare", "#f2f4f7"], ["film", "#7eb6e0"]];
+    ctx.save();
+    ctx.setLineDash([4, 3]);
+    ctx.lineWidth = 1.5;
+    for (const [key, color] of kStyles) {
+      const p0 = kinForward.start.pixel[key];
+      const p1 = kinForward.end.pixel[key];
+      if (!p0 || !p1) continue;
+      const x0 = p0[0] * sx, y0 = p0[1] * sy;
+      const x1 = p1[0] * sx, y1 = p1[1] * sy;
+      ctx.strokeStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x1, y1);
+      ctx.stroke();
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(x1, y1, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
 }
 
-function drawSpectrum(wavelength, spectrum, pixelSpectrum) {
+function drawSpectrum(wavelength, spectrum, pixelSpectrum, b3Data) {
   const canvas = document.getElementById("spectrum");
   const ctx = canvas.getContext("2d");
   ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -334,6 +492,21 @@ function drawSpectrum(wavelength, spectrum, pixelSpectrum) {
   let peak = 1e-6;
   for (const [key] of keys) for (const v of spectrum[key]) peak = Math.max(peak, v);
   const left = 42, right = canvas.width - 16, top = 18, bottom = canvas.height - 32;
+  const xOf = (wl) => left + (wl - wavelength[0]) / Math.max(wavelength[wavelength.length - 1] - wavelength[0], 1e-6) * (right - left);
+
+  if (b3Data && b3Data.exceeds_reliable_range && b3Data.unreliable_segments_nm) {
+    for (const seg of b3Data.unreliable_segments_nm) {
+      const x0 = Math.max(left, xOf(seg[0]));
+      const x1 = Math.min(right, xOf(seg[1]));
+      if (x1 > x0) {
+        ctx.fillStyle = "rgba(224, 161, 90, 0.14)";
+        ctx.fillRect(x0, top, x1 - x0, bottom - top);
+        ctx.fillStyle = "#f0c98d";
+        ctx.fillText("超出 B3 较稳妥区间 (400–580 nm)", x0 + 6, top + 14);
+      }
+    }
+  }
+
   ctx.strokeStyle = "#3a4350";
   ctx.strokeRect(left, top, right - left, bottom - top);
   ctx.fillStyle = "#8f9aab";
@@ -342,7 +515,6 @@ function drawSpectrum(wavelength, spectrum, pixelSpectrum) {
     ctx.strokeStyle = "#2a313c";
     ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(right, y); ctx.stroke();
   }
-  const xOf = (wl) => left + (wl - wavelength[0]) / (wavelength[wavelength.length - 1] - wavelength[0]) * (right - left);
   for (const [key, color] of keys) {
     ctx.strokeStyle = color;
     ctx.lineWidth = 1.8;
@@ -377,17 +549,32 @@ function drawSpectrum(wavelength, spectrum, pixelSpectrum) {
   keys.forEach((item, i) => { ctx.fillStyle = item[1]; ctx.fillText(item[2], left + 10, top + 16 + i * 16); });
 }
 
+function fmtPt(pt, digits) {
+  if (!pt) return "不可见";
+  const d = digits === undefined ? 2 : digits;
+  return "(" + pt.map(v => {
+    const s = Number(v).toFixed(d);
+    return Number(s) === 0 ? (0).toFixed(d) : s;
+  }).join(", ") + ")";
+}
+
 function readout(data) {
   const e = data.energy;
   const sep = data.markers.separation_px;
+  const lookAt = data.markers.look_at || [data.scene.look_at_x, data.scene.look_at_y, data.scene.look_at_z];
+  const camLine = data.scene.camera_mode === "follow_mirror"
+    ? "相机模式：跟随裸镜虚像（瞄准 " + fmtPt(lookAt, 1) + "，与固定相机推导不同）"
+    : "相机模式：固定相机，瞄准 " + fmtPt(lookAt, 1) + " mm";
   const lines = [
+    camLine,
     "裸镜能量 " + e.bare.toFixed(1),
     "薄膜能量 " + e.film.toFixed(1),
     "透射再反射能量 " + e.through.toFixed(1),
     "直视能量 " + e.direct.toFixed(1),
-    sep == null ? "两个像的间距：未同时进入画面" : "两个像中心相距 " + sep.toFixed(1) + " 像素",
-    "计算 " + Math.round(data.render_ms) + " ms"
   ];
+  if (e.other && e.other > 0.01) lines.push("其他混合光路能量 " + e.other.toFixed(1));
+  lines.push(sep == null ? "两个像的间距：未同时进入画面或落在孔径外" : "两个像中心相距 " + sep.toFixed(1) + " 像素");
+  lines.push("计算 " + Math.round(data.render_ms) + " ms");
   const cubePx = data.markers.cube_angular_px || 12;
   if (e.through > e.bare && e.through > 1) lines.push("方块的镜面反射光线穿过了薄膜，这一路要走两遍薄膜。");
   if (sep != null && sep > cubePx && e.film > 1 && (e.bare > 1 || e.through > 1)) lines.push("薄膜像和镜面这一侧的像已经分开。");
@@ -398,6 +585,20 @@ function readout(data) {
     lines.push("薄膜正入射反射约 " + (data.material.film_r_normal * 100).toFixed(1) + "%");
   }
   document.getElementById("readout").textContent = lines.join("\n");
+
+  const warnBox = document.getElementById("b3_warning");
+  const b3 = data.material && data.material.b3_data;
+  if (b3) {
+    const warnLines = [
+      "B3 数据说明：原始透过率有 " + b3.out_of_range_count + " 点超出 [0%, 100%]（最大值 " + b3.max_percent.toFixed(1) + "%）。",
+      "截断规则：" + b3.clip_rule,
+      b3.range_note,
+    ];
+    warnBox.textContent = warnLines.join("\n");
+    warnBox.style.display = "block";
+  } else {
+    warnBox.style.display = "none";
+  }
 }
 
 function showResult(data) {
@@ -409,25 +610,31 @@ function showResult(data) {
   drawTop(data.layout, data.rays);
   drawSide(data.layout, data.rays);
   draw3d(data.layout, data.rays);
-  drawSpectrum(data.wavelength_nm, data.spectrum, probe ? probe.spectrum : null);
+  const b3Data = data.material && data.material.b3_data;
+  drawSpectrum(data.wavelength_nm, data.spectrum, probe ? probe.spectrum : null, b3Data);
   readout(data);
   requestAnimationFrame(() => drawOverlay(data));
 }
 
-async function compute(aim, preview) {
+async function compute(aim, preview, lockCamera) {
   const status = document.getElementById("status");
   const button = document.getElementById("render");
   const id = ++requestId;
   button.disabled = true;
   status.textContent = preview ? "预览计算中" : "完整计算中";
   try {
-    const response = await fetch("/api/render", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(payload(aim, preview))});
+    const response = await fetch("/api/render", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(payload(aim, preview, lockCamera)),
+    });
     const data = await response.json();
     if (id !== requestId) return;
     if (data.error) throw new Error(data.error);
     probe = null;
     showResult(data);
     status.textContent = (preview ? "预览已更新，" : "已更新，") + Math.round(data.render_ms) + " ms";
+    if (!preview) runKinematicsForward();
   } catch (err) {
     if (id === requestId) status.textContent = "计算失败：" + err.message;
   } finally {
@@ -435,36 +642,224 @@ async function compute(aim, preview) {
   }
 }
 
+function renderForwardTable(data) {
+  kinForward = data;
+  const labels = [["direct", "直视 direct"], ["bare", "裸镜 bare"], ["film", "薄膜正面 film"]];
+  document.getElementById("kin_fwd_meta").textContent =
+    "固定相机瞄准点 look_at = " + fmtPt(data.look_at, 2) + " mm；物体位移 ΔP = " + fmtPt(data.delta_object_mm, 2) + " mm（连续像素坐标）。";
+  const rows = labels.map(([key, label]) => {
+    const p0 = data.start.pixel[key];
+    const p1 = data.end.pixel[key];
+    const dp = data.delta_pixel[key];
+    const dv = data.delta_virtual_mm[key];
+    const r0 = data.start.visibility_reason && data.start.visibility_reason[key];
+    const r1 = data.end.visibility_reason && data.end.visibility_reason[key];
+    const c0 = p0 ? fmtPt(p0, 2) : '<span class="amber">不可见' + (r0 ? "（" + r0 + "）" : "") + "</span>";
+    const c1 = p1 ? fmtPt(p1, 2) : '<span class="amber">不可见' + (r1 ? "（" + r1 + "）" : "") + "</span>";
+    const cd = dp ? fmtPt(dp, 2) : '<span class="muted">—</span>';
+    return "<tr><td>" + label + "</td><td>" + c0 + "</td><td>" + c1 + "</td><td>" + cd + "</td><td>" + fmtPt(dv, 2) + "</td></tr>";
+  });
+  document.getElementById("kin_fwd_tbody").innerHTML = rows.join("");
+  if (latest) drawOverlay(latest);
+}
+
+async function runKinematicsForward() {
+  if (!scene) return;
+  const body = payload(false, false, false);
+  body.start = [Number(document.getElementById("kin_a").value), Number(document.getElementById("kin_b").value)];
+  body.end = [Number(document.getElementById("kin_c").value), Number(document.getElementById("kin_d").value)];
+  try {
+    const response = await fetch("/api/kinematics/forward", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(body),
+    });
+    const data = await response.json();
+    if (data.error) throw new Error(data.error);
+    renderForwardTable(data);
+  } catch (err) {
+    document.getElementById("kin_fwd_meta").textContent = "正演失败：" + err.message;
+  }
+}
+
+function setInverseFrame(prefix, pixels) {
+  for (const key of ["direct", "bare", "film"]) {
+    const uEl = document.getElementById("inv_" + prefix + "_" + key + "_u");
+    const vEl = document.getElementById("inv_" + prefix + "_" + key + "_v");
+    const pt = pixels && pixels[key];
+    if (pt) {
+      uEl.value = Number(pt[0]).toFixed(4);
+      vEl.value = Number(pt[1]).toFixed(4);
+    } else {
+      uEl.value = "";
+      vEl.value = "";
+    }
+  }
+}
+
+function readInverseFrame(prefix) {
+  const frame = {};
+  for (const key of ["direct", "bare", "film"]) {
+    const uStr = document.getElementById("inv_" + prefix + "_" + key + "_u").value.trim();
+    const vStr = document.getElementById("inv_" + prefix + "_" + key + "_v").value.trim();
+    if (uStr === "" && vStr === "") {
+      frame[key] = null;
+    } else if (uStr === "" || vStr === "") {
+      throw new Error((prefix === "s" ? "起点 " : "终点 ") + key + " 需要同时填写 u 和 v（或同时留空）");
+    } else {
+      frame[key] = [Number(uStr), Number(vStr)];
+    }
+  }
+  return frame;
+}
+
+async function runKinematicsInverse() {
+  const out = document.getElementById("kin_inv_out");
+  if (!scene) return;
+  try {
+    const body = payload(false, false, false);
+    body.start_pixels = readInverseFrame("s");
+    body.end_pixels = readInverseFrame("e");
+    body.pixel_coord = document.getElementById("inv_pixel_coord").value;
+    body.gap_tol_mm = Number(document.getElementById("inv_gap_tol").value);
+    const zVal = document.getElementById("inv_z").value.trim();
+    if (zVal !== "") body.z = Number(zVal);
+    const response = await fetch("/api/kinematics/inverse", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(body),
+    });
+    const data = await response.json();
+    if (data.error) throw new Error(data.error);
+    if (data.ok) {
+      const lines = [
+        "反演合法（固定相机 look_at = " + fmtPt(data.look_at, 2) + " mm）",
+        "起点 (a, b) = " + fmtPt(data.start_xy, 3) + " mm，三维 " + fmtPt(data.start_object, 3) + " mm（方法：" + data.method[0] + "）",
+        "终点 (c, d) = " + fmtPt(data.end_xy, 3) + " mm，三维 " + fmtPt(data.end_object, 3) + " mm（方法：" + data.method[1] + "）",
+        "反推位移 ΔP = " + fmtPt(data.delta_object_mm, 3) + " mm",
+      ];
+      if (data.start && data.start.gap_mm !== undefined) {
+        let sInfo = "起点光线间隙 " + data.start.gap_mm.toFixed(4) + " mm";
+        if (data.start.consistency_mm !== undefined) sInfo += "，三对一致性偏差 " + data.start.consistency_mm.toFixed(4) + " mm";
+        lines.push(sInfo);
+      }
+      if (data.end && data.end.gap_mm !== undefined) {
+        let eInfo = "终点光线间隙 " + data.end.gap_mm.toFixed(4) + " mm";
+        if (data.end.consistency_mm !== undefined) eInfo += "，三对一致性偏差 " + data.end.consistency_mm.toFixed(4) + " mm";
+        lines.push(eInfo);
+      }
+      out.className = "kin-out ok";
+      out.textContent = lines.join("\n");
+    } else {
+      const lines = ["反演判定不合法：" + (data.reason || "未知原因")];
+      if (data.start && !data.start.ok) lines.push("起点帧：" + (data.start.reason || "失败"));
+      if (data.end && !data.end.ok) lines.push("终点帧：" + (data.end.reason || "失败"));
+      out.className = "kin-out err";
+      out.textContent = lines.join("\n");
+    }
+  } catch (err) {
+    out.className = "kin-out err";
+    out.textContent = "反演请求失败：" + err.message;
+  }
+}
+
+async function extractToInverse(prefix) {
+  const out = document.getElementById("kin_inv_out");
+  if (!scene) return;
+  out.className = "kin-out";
+  out.textContent = "正在从当前固定相机渲染画面提取点模型像中心...";
+  try {
+    const body = payload(false, false, false);
+    const response = await fetch("/api/kinematics/extract", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(body),
+    });
+    const data = await response.json();
+    if (data.error) throw new Error(data.error);
+    document.getElementById("inv_pixel_coord").value = "continuous";
+    const fillPixels = {direct: data.pixel.direct, bare: data.pixel.bare, film: data.pixel.film};
+    const notes = [data.model_note];
+    for (const [key, label] of [["direct", "直视"], ["bare", "裸镜"], ["film", "薄膜"]]) {
+      const d = data.details[key];
+      if (!d || !d.present) {
+        notes.push(label + "：当前渲染无有效像斑");
+      } else if (d.clipped_by_aperture) {
+        notes.push(label + "：" + fmtPt(data.pixel[key], 2) + "（警告：像斑触及孔径边缘被裁切，已留空避免污染反演，可按需手动填回）");
+        fillPixels[key] = null;
+      } else {
+        notes.push(label + "：" + fmtPt(data.pixel[key], 2) + "（通道：" + d.source_channel + "）");
+      }
+    }
+    setInverseFrame(prefix, fillPixels);
+    out.className = "kin-out";
+    out.textContent = "已提取并填入" + (prefix === "s" ? "起点" : "终点") + "：\n" + notes.join("\n");
+  } catch (err) {
+    out.className = "kin-out err";
+    out.textContent = "提取失败：" + err.message;
+  }
+}
+
 function schedulePreview() {
   showValues();
   clearTimeout(timer);
-  timer = setTimeout(() => compute(false, true), 80);
+  timer = setTimeout(() => compute(false, true, false), 80);
 }
 
 for (const id of ids) {
   const input = document.getElementById(id);
   input.addEventListener("input", schedulePreview);
-  input.addEventListener("change", () => { clearTimeout(timer); compute(false, false); });
+  input.addEventListener("change", () => { clearTimeout(timer); compute(false, false, false); });
 }
-document.getElementById("film_preset").addEventListener("change", () => { clearTimeout(timer); compute(false, false); });
-document.getElementById("render").addEventListener("click", () => { clearTimeout(timer); compute(false, false); });
-document.getElementById("aim").addEventListener("click", () => { clearTimeout(timer); compute(true, false); });
+document.getElementById("film_preset").addEventListener("change", () => { clearTimeout(timer); compute(false, false, false); });
+document.getElementById("camera_mode").addEventListener("change", () => { clearTimeout(timer); compute(false, false, false); });
+document.getElementById("lock_camera").addEventListener("click", () => { clearTimeout(timer); compute(false, false, true); });
+document.getElementById("render").addEventListener("click", () => { clearTimeout(timer); compute(false, false, false); });
+document.getElementById("aim").addEventListener("click", () => { clearTimeout(timer); compute(true, false, false); });
+
+document.getElementById("kin_forward_btn").addEventListener("click", runKinematicsForward);
+document.getElementById("kin_use_start").addEventListener("click", () => {
+  if (!scene) return;
+  document.getElementById("kin_a").value = scene.cube_x;
+  document.getElementById("kin_b").value = scene.cube_y;
+  runKinematicsForward();
+});
+document.getElementById("kin_use_end").addEventListener("click", () => {
+  if (!scene) return;
+  document.getElementById("kin_c").value = scene.cube_x;
+  document.getElementById("kin_d").value = scene.cube_y;
+  runKinematicsForward();
+});
+document.getElementById("kin_copy_to_inv").addEventListener("click", () => {
+  if (!kinForward) return;
+  document.getElementById("inv_pixel_coord").value = "continuous";
+  setInverseFrame("s", kinForward.start.pixel);
+  setInverseFrame("e", kinForward.end.pixel);
+  runKinematicsInverse();
+});
+document.getElementById("kin_inverse_btn").addEventListener("click", runKinematicsInverse);
+document.getElementById("kin_extract_start").addEventListener("click", () => extractToInverse("s"));
+document.getElementById("kin_extract_end").addEventListener("click", () => extractToInverse("e"));
+document.getElementById("inv_z").addEventListener("input", (e) => { e.target.dataset.touched = "1"; });
 
 document.getElementById("composite").addEventListener("click", async (event) => {
   if (!scene || !latest) return;
   const image = event.currentTarget;
   const rect = image.getBoundingClientRect();
-  const col = Math.round((event.clientX - rect.left) / rect.width * scene.image_width);
-  const row = Math.round((event.clientY - rect.top) / rect.height * scene.image_height);
-  const body = payload(false, false);
+  const u = (event.clientX - rect.left) / rect.width * scene.image_width;
+  const v = (event.clientY - rect.top) / rect.height * scene.image_height;
+  const col = Math.min(scene.image_width - 1, Math.max(0, Math.floor(u)));
+  const row = Math.min(scene.image_height - 1, Math.max(0, Math.floor(v)));
+  const body = payload(false, false, false);
   body.col = col;
   body.row = row;
-  body.image_width = scene.image_width;
-  body.image_height = scene.image_height;
-  body.wavelength_count = scene.wavelength_count;
   const response = await fetch("/api/probe", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
   probe = await response.json();
-  if (!probe.error) drawSpectrum(latest.wavelength_nm, latest.spectrum, probe.spectrum);
+  if (!probe.error) {
+    const b3Data = latest.material && latest.material.b3_data;
+    drawSpectrum(latest.wavelength_nm, latest.spectrum, probe.spectrum, b3Data);
+    document.getElementById("status").textContent = "已采样像素 [" + col + ", " + row + "]（中心 " + (col + 0.5).toFixed(1) + ", " + (row + 0.5).toFixed(1) + "）";
+  }
 });
 
 const view = document.getElementById("view3d");
@@ -483,6 +878,7 @@ document.getElementById("composite").addEventListener("load", () => { if (latest
 fetch("/api/default").then(r => r.json()).then(data => {
   showResult(data);
   document.getElementById("status").textContent = "已更新，" + Math.round(data.render_ms) + " ms";
+  runKinematicsForward();
 }).catch(err => { document.getElementById("status").textContent = "无法载入：" + err.message; });
 </script>
 </body>
