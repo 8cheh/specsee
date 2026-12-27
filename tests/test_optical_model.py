@@ -8,12 +8,17 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "legacy"))
 
-from optical_model import (Setup, aggregate_aperture_spectra, aperture_camera_points, camera_imaging_summary,
-                           camera_look_at_point, compose_camera_images, dispersion_coverage_summary, load_setup,
-                           mirror_facing_center, mirror_intersection,
-                           project_virtual_image_to_sensor, object_patch_region_fractions, plot_energy_budget, plot_spectrum, rgb_response, sample_motion_path,
-                           spectral_wavelength_grid, tmm_spectrum, trace_aperture_bundle,
-                           trace_object_patch, summarize_object_patch)
+try:
+    from optical_model import (Setup, aggregate_aperture_spectra, aperture_camera_points, camera_imaging_summary,
+                               camera_look_at_point, compose_camera_images, dispersion_coverage_summary, load_setup,
+                               mirror_facing_center, mirror_intersection,
+                               project_virtual_image_to_sensor, object_patch_region_fractions, plot_energy_budget, plot_spectrum, rgb_response, sample_motion_path,
+                               spectral_wavelength_grid, tmm_spectrum, trace_aperture_bundle,
+                               trace_object_patch, summarize_object_patch)
+except ModuleNotFoundError as exc:
+    raise unittest.SkipTest(
+        f"legacy optional dependency missing ({exc.name}); install with: pip install -e \".[legacy]\""
+    ) from exc
 
 
 class GeometryTests(unittest.TestCase):

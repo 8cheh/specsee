@@ -1,5 +1,2 @@
 numpy>=1.24
 numba>=0.60
-tmm>=0.2.0
-matplotlib>=3.7
-optiland==0.6.3

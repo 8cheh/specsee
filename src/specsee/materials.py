@@ -13,12 +13,16 @@ Colour: Wyman, Sloan, Shirley 2013 fit to the CIE 1931 2° observer.
 """
 from __future__ import annotations
 
+from functools import lru_cache
 from pathlib import Path
+import warnings
 
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 B3_TRANSMISSION = ROOT / "data" / "specdata_bache" / "transmission" / "B3" / "B3.txt"
+B3_RELIABLE_RANGE_NM = (400.0, 580.0)
+B3_CLIP_RULE = "原始百分比透过率除以 100 后截断至 [0, 1]（即 [0%, 100%]）；重复波长按升序保留首次采样。"
 
 # Rakić 1995, wavelength nm, n, k. Visible window used by the tracer.
 AL_NK = np.array([
@@ -118,15 +122,86 @@ def cube_paint(wavelength_nm: np.ndarray) -> np.ndarray:
     return 0.04 + 0.74 / (1.0 + np.exp(-(wavelength_nm - 612.0) / 12.0))
 
 
-def load_b3_transmission():
+@lru_cache(maxsize=1)
+def _load_b3_cached():
     raw = np.loadtxt(B3_TRANSMISSION, skiprows=1)
     wavelength = raw[:, 0]
-    transmission = np.clip(raw[:, 1] / 100.0, 0.0, 1.0)
+    raw_percent = raw[:, 1]
+    below_mask = raw_percent < 0.0
+    above_mask = raw_percent > 100.0
+    out_mask = below_mask | above_mask
+    out_wavelengths = sorted({float(w) for w in wavelength[out_mask]})
+    report = {
+        "source": str(B3_TRANSMISSION.relative_to(ROOT)).replace("\\", "/"),
+        "total_points": int(len(raw_percent)),
+        "wavelength_range_nm": [float(wavelength.min()), float(wavelength.max())],
+        "below_zero_count": int(np.sum(below_mask)),
+        "above_100_count": int(np.sum(above_mask)),
+        "out_of_range_count": int(np.sum(out_mask)),
+        "min_percent": float(raw_percent.min()),
+        "max_percent": float(raw_percent.max()),
+        "out_of_range_wavelengths_nm": out_wavelengths,
+        "clip_rule": B3_CLIP_RULE,
+        "reliable_range_nm": [float(B3_RELIABLE_RANGE_NM[0]), float(B3_RELIABLE_RANGE_NM[1])],
+    }
+    transmission = np.clip(raw_percent / 100.0, 0.0, 1.0)
     order = np.argsort(wavelength)
     wavelength = wavelength[order]
     transmission = transmission[order]
     unique, index = np.unique(wavelength, return_index=True)
-    return unique, transmission[index]
+    return unique, transmission[index], report
+
+
+def b3_transmission_report() -> dict:
+    """Return raw out-of-range statistics, clipping rule, and reliable range for B3."""
+    _, _, report = _load_b3_cached()
+    return {
+        **report,
+        "wavelength_range_nm": list(report["wavelength_range_nm"]),
+        "out_of_range_wavelengths_nm": list(report["out_of_range_wavelengths_nm"]),
+        "reliable_range_nm": list(report["reliable_range_nm"]),
+    }
+
+
+def b3_range_status(wavelength_start_nm: float, wavelength_stop_nm: float) -> dict:
+    """Assess whether a render wavelength range stays inside B3's reliable 400-580 nm band."""
+    low = float(min(wavelength_start_nm, wavelength_stop_nm))
+    high = float(max(wavelength_start_nm, wavelength_stop_nm))
+    rel_low, rel_high = B3_RELIABLE_RANGE_NM
+    unreliable_segments = []
+    if low < rel_low:
+        unreliable_segments.append([low, min(high, rel_low)])
+    if high > rel_high:
+        unreliable_segments.append([max(low, rel_high), high])
+    within = len(unreliable_segments) == 0
+    if within:
+        note = f"当前渲染波长 {low:g}–{high:g} nm 位于 B3 较稳妥区间 {rel_low:g}–{rel_high:g} nm 内。"
+    else:
+        seg_text = "、".join(f"{seg[0]:g}–{seg[1]:g} nm" for seg in unreliable_segments)
+        note = (
+            f"当前渲染波长 {low:g}–{high:g} nm 中的 {seg_text} 超出 B3 较稳妥区间 "
+            f"{rel_low:g}–{rel_high:g} nm，超出段可信度较低。"
+        )
+    return {
+        "reliable_range_nm": [float(rel_low), float(rel_high)],
+        "render_range_nm": [low, high],
+        "within_reliable_range": within,
+        "exceeds_reliable_range": not within,
+        "unreliable_segments_nm": unreliable_segments,
+        "range_note": note,
+    }
+
+
+def load_b3_transmission(*, warn: bool = True):
+    unique, transmission, report = _load_b3_cached()
+    if warn and report["out_of_range_count"] > 0:
+        warnings.warn(
+            f"B3 透过率原始数据有 {report['out_of_range_count']} 个点超出 [0%, 100%]"
+            f"（最大值 {report['max_percent']:.1f}%），截断规则：{report['clip_rule']}",
+            UserWarning,
+            stacklevel=2,
+        )
+    return unique.copy(), transmission.copy()
 
 
 def polymer_k(wavelength_nm: np.ndarray) -> np.ndarray:
@@ -136,7 +211,7 @@ def polymer_k(wavelength_nm: np.ndarray) -> np.ndarray:
 
 
 def b3_bulk_transmission(wavelength_nm: float, film_n: float) -> float:
-    src_w, src_t = load_b3_transmission()
+    src_w, src_t = load_b3_transmission(warn=False)
     measured = float(np.interp(wavelength_nm, src_w, src_t))
     face = fresnel_dielectric_normal(1.0, film_n)
     return float(np.clip(measured / max((1.0 - face) ** 2, 1e-6), 1e-4, 1.0))

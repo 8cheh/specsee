@@ -4,12 +4,16 @@
 
 ## 运行
 
+从仓库根目录安装旧模型所需依赖（`tmm>=0.2.0`、`matplotlib>=3.7`、`optiland==0.6.3`，以及交互平台共用的 `numpy>=1.24`）并运行：
+
 ```powershell
-python -m pip install -r requirements-optics.txt
-python optical_model.py
+python -m pip install -e ".[legacy]"
+python legacy/optical_model.py
 ```
 
-首次运行会创建 `optical_model_input.json`。修改相机、镜子、薄膜以及 `motion_start_xyz_mm` / `motion_end_xyz_mm` 后，再运行脚本即可更新结果；端点按 `[x_mm, y_mm, z_mm]` 指定，路径会等距采样，采样点数由 `motion_path_samples` 控制（至少 2 点，默认 9 点），两端点始终包含在内，因此可沿任意三维直线路径移动。靠近薄膜分界或镜边时可增加采样数，以便更细致地扫描可见性变化。旧版 `object_motion_min_x_mm` / `object_motion_max_x_mm` 会自动迁移成 y/z 固定的横向路径。也可以把另一份 JSON 配置路径作为命令行参数传入。
+（若只运行 `legacy/optical_model.py`，只需 `numpy`、`tmm` 和 `matplotlib`；运行 `legacy/optiland_scene.py` 还需要 `optiland==0.6.3`。）
+
+默认读取仓库中的 `legacy/optical_model_input.json`（不存在时首次运行会创建）。修改相机、镜子、薄膜以及 `motion_start_xyz_mm` / `motion_end_xyz_mm` 后，再运行脚本即可更新结果；端点按 `[x_mm, y_mm, z_mm]` 指定，路径会等距采样，采样点数由 `motion_path_samples` 控制（至少 2 点，默认 9 点），两端点始终包含在内，因此可沿任意三维直线路径移动。靠近薄膜分界或镜边时可增加采样数，以便更细致地扫描可见性变化。旧版 `object_motion_min_x_mm` / `object_motion_max_x_mm` 会自动迁移成 y/z 固定的横向路径。也可以把另一份 JSON 配置路径作为命令行参数传入，例如 `python legacy/optical_model.py path/to/config.json`。
 
 薄膜光谱范围由 `wavelength_start_nm`、`wavelength_end_nm` 和 `wavelength_step_nm` 控制，单位 nm；默认扫描 380–780 nm、步长 5 nm。网格始终包含起止波长，即使区间长度不能被步长整除，最后一个间隔会缩短到终点。窄光谱结构应相应减小步长；材料色散表超出数据波长范围时采用端点值延拓。
 
@@ -31,14 +35,14 @@ python optical_model.py
 以上仅为格式示例，必须换成相机数据手册中的实际参数。
 
 如果提供以上五个内参，模型会把物体的镜面虚像投影到传感器，报告毫米坐标、像素坐标、视场角及是否落在画幅内。`camera_look_at_xyz_mm` 可选，设为镜面上的 `[x, 0, z]` 瞄准点；省略时默认瞄准镜面中心。`camera_principal_point_x_px` / `camera_principal_point_y_px` 可选成对提供，省略时默认采用分辨率中心；自定义主点时分别报告左右/上下视场角，画幅判断依据最终像素坐标。可选 `camera_distortion_k1`–`k3` 与 `camera_distortion_p1`–`p2` 使用 Brown–Conrady 模型修正镜头径向和切向畸变，坐标约定为归一化传感器 x 向右、y 向下，与常见 OpenCV 标定系数一致；默认零系数，非零畸变需与完整相机内参一同提供。报告中的视场角是按未畸变针孔几何计算。缺少基础内参时不会伪造画面坐标。
-运行后生成：
+运行后生成（位于 `legacy/optical_model_output/`）：
 
-- `optical_model_output/system_geometry.png`：侧视光路、镜面正视分区和 xyz 三维视图，并标出孔径交点。
-- `optical_model_output/thin_film_spectrum.png`：覆膜/裸镜对照光谱与孔径加权的实际观测谱；如果整条路径都没有镜面命中，会生成“未计算”占位图。
-- `optical_model_output/thin_film_energy_budget.png`：参考轨迹点的整体反射、薄膜吸收和进入半无限基底的功率比例；整条路径无镜面命中时会生成占位图。
-- `optical_model_output/film_spectrum.csv`：路径位置、镜面区域命中、物体表面分区占比、孔径观测反射谱；提供相机内参后还含传感器像素坐标和画幅标记。未命中镜面的轨迹位置仍会写入一行几何信息，光谱字段留空。未提供相机成像内参时，画幅覆盖率在报告中为 `null`、CSV 中留空、交互页显示“未计算”。
-- `optical_model_output/optical_viewer.html`：离线交互页面，可沿物体轨迹查看镜面命中、孔径比例、物体表面覆盖、传感器像素路径、光谱和能量分配；无相机内参时传感器画幅会显示“未计算”。
-- `optical_model_output/model_setup.json`：计算参数、孔径与物体表面统计、几何/光谱自检报告，以及各材料色散表的扫描范围覆盖情况；如果没有任何可见反射，光谱自检项标记为 `null`（未执行），不记作通过。
+- `legacy/optical_model_output/system_geometry.png`：侧视光路、镜面正视分区和 xyz 三维视图，并标出孔径交点。
+- `legacy/optical_model_output/thin_film_spectrum.png`：覆膜/裸镜对照光谱与孔径加权的实际观测谱；如果整条路径都没有镜面命中，会生成“未计算”占位图。
+- `legacy/optical_model_output/thin_film_energy_budget.png`：参考轨迹点的整体反射、薄膜吸收和进入半无限基底的功率比例；整条路径无镜面命中时会生成占位图。
+- `legacy/optical_model_output/film_spectrum.csv`：路径位置、镜面区域命中、物体表面分区占比、孔径观测反射谱；提供相机内参后还含传感器像素坐标和画幅标记。未命中镜面的轨迹位置仍会写入一行几何信息，光谱字段留空。未提供相机成像内参时，画幅覆盖率在报告中为 `null`、CSV 中留空、交互页显示“未计算”。
+- `legacy/optical_model_output/optical_viewer.html`：离线交互页面，可沿物体轨迹查看镜面命中、孔径比例、物体表面覆盖、传感器像素路径、光谱和能量分配；无相机内参时传感器画幅会显示“未计算”。
+- `legacy/optical_model_output/model_setup.json`：计算参数、孔径与物体表面统计、几何/光谱自检报告，以及各材料色散表的扫描范围覆盖情况；如果没有任何可见反射，光谱自检项标记为 `null`（未执行），不记作通过。
 
 物体默认按中心点处理。配置 `object_width_mm` 与 `object_height_extent_mm` 后，模型会把正面矩形面片经平面镜反射映射到镜面平面，并解析裁切到镜宽、薄膜区和裸镜区，得到面积覆盖比例；有限孔径时对等面积瞳面样本等权平均。`object_surface_samples_x` 与 `object_surface_samples_z` 控制用于绘制命中分布和估计传感器画幅覆盖的代表点网格，不影响解析得到的薄膜/裸镜/镜外面积比例；这仍不替代物体 BRDF 或面元辐射积分。
 
@@ -79,7 +83,7 @@ python -m unittest discover -s tests -v
 
 ### 多层膜配置
 
-在 `optical_model_input.json` 中，`film_layers` 按光线传播顺序从空气侧到镜面基底排列：
+在 `legacy/optical_model_input.json` 中，`film_layers` 按光线传播顺序从空气侧到镜面基底排列：
 
 ```json
 "film_layers": [
